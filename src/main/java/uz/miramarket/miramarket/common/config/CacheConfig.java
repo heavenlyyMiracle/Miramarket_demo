@@ -16,7 +16,6 @@ public class CacheConfig {
 
     private final CacheManager cacheManager;
 
-
     @Scheduled(cron = "0 0 3 * * *", zone = "Asia/Tashkent")
     public void clearCache(){
         cacheManager.getCacheNames().forEach(cacheName -> {
@@ -25,6 +24,5 @@ public class CacheConfig {
         });
 
     }
-
 
 }

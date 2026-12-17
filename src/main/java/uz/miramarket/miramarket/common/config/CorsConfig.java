@@ -11,7 +11,6 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
-
     @Value("${cors.allowedOrigins}")
     public List<String> allowedOrigins;
 
@@ -20,7 +19,6 @@ public class CorsConfig {
 
     @Value("${cors.allowedHeaders}")
     public List<String> allowedHeaders;
-
 
     @Bean
     public CorsConfiguration corsConfiguration() {
@@ -34,10 +32,5 @@ public class CorsConfig {
 
         return corsConfiguration;
     }
-
-
-
-
-
 
 }
