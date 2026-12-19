@@ -1,17 +1,17 @@
 package uz.miramarket.miramarket.auth.service;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import uz.miramarket.miramarket.auth.dto.LoginRequest;
 import uz.miramarket.miramarket.auth.dto.LogoutRequest;
 import uz.miramarket.miramarket.auth.dto.TokenResponse;
-import uz.miramarket.miramarket.auth.entity.RefreshToken;
 import uz.miramarket.miramarket.auth.repository.RefreshTokenRepository;
+import uz.miramarket.miramarket.common.exception.exceptions.AvatarException;
 import uz.miramarket.miramarket.common.exception.exceptions.UserBlockedException;
 import uz.miramarket.miramarket.common.exception.exceptions.UsernameOrEmailTakenException;
 import uz.miramarket.miramarket.security.jwt.JwtService;
@@ -20,10 +20,10 @@ import uz.miramarket.miramarket.user.entity.User;
 import uz.miramarket.miramarket.user.enums.Role;
 import uz.miramarket.miramarket.user.enums.Status;
 import uz.miramarket.miramarket.user.repository.UserRepository;
+import uz.miramarket.miramarket.user.service.AvatarService;
 import uz.miramarket.miramarket.user.service.UserService;
 
 import java.time.Instant;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -36,10 +36,11 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final AvatarService avatarService;
 
 
     @Transactional
-    public TokenResponse register(RegisterRequest registerRequest) {
+    public TokenResponse register(RegisterRequest registerRequest, MultipartFile avatar) {
 
         boolean existsByUsernameOrEmail = userRepository
                 .existsByUsernameOrEmail(registerRequest.username(), registerRequest.email());
@@ -56,6 +57,10 @@ public class AuthService {
                 .role(Role.ROLE_USER)
                 .createdAt(Instant.now())
                 .build();
+
+        if (avatar != null && !avatar.isEmpty()) {
+            user.setAvatar(avatarService.upload(avatar));
+        }
 
         userRepository.save(user);
 

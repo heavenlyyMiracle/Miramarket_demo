@@ -9,7 +9,6 @@ import uz.miramarket.miramarket.auth.service.AuthService;
 import uz.miramarket.miramarket.user.dto.EmailChangeRequest;
 import uz.miramarket.miramarket.user.dto.PasswordChangeRequest;
 import uz.miramarket.miramarket.user.service.UserSecurityService;
-import uz.miramarket.miramarket.user.service.UserService;
 
 @RestController
 @RequestMapping("/api/user/security")
@@ -40,7 +39,6 @@ public class UserSecurityController {
         userSecurityService.changeEmail(emailChangeRequest, authentication);
         return ResponseEntity.noContent().build();
     }
-
 
 
 

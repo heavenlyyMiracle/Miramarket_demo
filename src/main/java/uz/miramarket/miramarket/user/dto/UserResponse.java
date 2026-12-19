@@ -10,8 +10,8 @@ public record UserResponse (
         String email,
         Role role,
         Status status,
-        String createdAt
-
+        String createdAt,
+        String avatar
 
 ) {
 }

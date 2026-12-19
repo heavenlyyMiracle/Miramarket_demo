@@ -39,4 +39,7 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Status status;
 
+    @Column(name = "avatar")
+    private String avatar;
+
 }

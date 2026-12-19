@@ -2,13 +2,12 @@ package uz.miramarket.miramarket.auth.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import uz.miramarket.miramarket.auth.dto.LoginRequest;
 import uz.miramarket.miramarket.auth.dto.LogoutRequest;
 import uz.miramarket.miramarket.auth.dto.RefreshRequest;
@@ -35,12 +34,16 @@ public class AuthController {
         return ResponseEntity.ok(login);
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<TokenResponse> register( @Valid @RequestBody RegisterRequest registerRequest){
-
-        TokenResponse tokens = authService.register(registerRequest);
-
-        return ResponseEntity.ok(tokens);
+    @PostMapping(
+            value = "/register",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity<TokenResponse> register(
+            @RequestPart("user") @Valid RegisterRequest request,
+            @RequestPart(value = "avatar", required = false)
+            MultipartFile avatar
+    ) {
+        return  ResponseEntity.ok(authService.register(request, avatar));
     }
 
     @PostMapping("/refresh")

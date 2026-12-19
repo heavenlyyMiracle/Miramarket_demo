@@ -72,4 +72,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status)
                 .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
+
+    @ExceptionHandler(AvatarException.class)
+    public ResponseEntity<String> handleAvatarException(AvatarException e) {
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(e.getMessage());
+    }
 }

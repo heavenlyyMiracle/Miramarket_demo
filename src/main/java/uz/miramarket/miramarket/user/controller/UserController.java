@@ -4,7 +4,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import uz.miramarket.miramarket.security.custom.CustomUserDetails;
 import uz.miramarket.miramarket.user.dto.PasswordChangeRequest;
 import uz.miramarket.miramarket.user.dto.UserResponse;
 import uz.miramarket.miramarket.user.entity.User;
@@ -27,6 +30,14 @@ public class UserController {
         return ResponseEntity.ok(userProfile);
     }
 
+    @PostMapping("/upload-avatar")
+    public String upload(@AuthenticationPrincipal User user,
+                         @RequestParam("file") MultipartFile file) {
+
+        userService.uploadAvatar(user.getUsername(), file);
+
+        return file.getOriginalFilename();
+    }
 
 
 
