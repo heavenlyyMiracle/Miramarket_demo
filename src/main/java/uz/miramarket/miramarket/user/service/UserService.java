@@ -52,6 +52,7 @@ public class UserService {
 
         User user = getByUsername(username);
 
+        avatarService.deleteExistingAvatar(user);
 
         String avatarUrl = avatarService.upload(file);
 

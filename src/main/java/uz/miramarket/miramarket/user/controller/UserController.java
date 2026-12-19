@@ -31,12 +31,12 @@ public class UserController {
     }
 
     @PostMapping("/upload-avatar")
-    public String upload(@AuthenticationPrincipal User user,
+    public ResponseEntity<Void> upload(@AuthenticationPrincipal User user,
                          @RequestParam("file") MultipartFile file) {
 
         userService.uploadAvatar(user.getUsername(), file);
 
-        return file.getOriginalFilename();
+        return ResponseEntity.ok().build();
     }
 
 
