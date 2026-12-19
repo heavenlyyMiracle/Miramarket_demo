@@ -7,6 +7,6 @@ public class AvatarException extends RuntimeException {
         super(message);
     }
     public AvatarException(String message, IOException e) {
-        super(message);
+        super(message, e);
     }
 }

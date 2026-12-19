@@ -73,10 +73,23 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
 
+    @ExceptionHandler(InvalidAvatarException.class)
+    public ResponseEntity<String> handleInvalidAvatar(InvalidAvatarException e) {
+        return ResponseEntity.badRequest().body(e.getMessage());
+    }
+
     @ExceptionHandler(AvatarException.class)
     public ResponseEntity<String> handleAvatarException(AvatarException e) {
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(e.getMessage());
     }
+
+    @ExceptionHandler(AvatarNotFoundException.class)
+    public ResponseEntity<String> handleAvatarNotFoundException(AvatarNotFoundException e) {
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(e.getMessage());
+    }
+
 }

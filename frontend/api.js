@@ -1,17 +1,18 @@
 let tokens, refreshing;
 const security = "/user/security/";
 async function send(path, body, access) {
+  const multipart = body instanceof FormData;
   const response = await fetch("/api" + path, {
-    method: !body
+    method: path === "/user/me/avatar" ? "DELETE" : !body
       ? "GET"
       : path.startsWith(security + "change")
         ? "PATCH"
         : "POST",
     headers: {
-      ...(body && { "Content-Type": "application/json" }),
+      ...(body && !multipart && { "Content-Type": "application/json" }),
       ...(access && { Authorization: "Bearer " + access }),
     },
-    body: body && JSON.stringify(body),
+    body: multipart ? body : body && JSON.stringify(body),
   });
   if (!response.ok)
     throw Object.assign(new Error("HTTP " + response.status), {
@@ -22,6 +23,13 @@ async function send(path, body, access) {
     : JSON.parse((await response.text()) || "null");
 }
 export async function login(mode, data) {
+  if (mode === "register") {
+    const { avatar, ...user } = data;
+    const form = new FormData();
+    form.append("user", new Blob([JSON.stringify(user)], { type: "application/json" }));
+    if (avatar?.size) form.append("avatar", avatar);
+    data = form;
+  }
   tokens = await send("/auth/" + mode, data);
 }
 export function clear() {
@@ -30,7 +38,12 @@ export function clear() {
 export async function account(action, data) {
   if (action === "logout")
     return send("/auth/logout", { refreshToken: tokens.refreshToken });
-  const path = action === "profile" ? "/user/me" : security + action;
+  const paths = {
+    profile: "/user/me",
+    upload: "/user/me/upload-avatar",
+    remove: "/user/me/avatar",
+  };
+  const path = paths[action] ?? security + action;
   const current = tokens;
   try {
     return await send(path, data, current.accessToken);

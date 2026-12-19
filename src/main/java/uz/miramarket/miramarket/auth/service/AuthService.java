@@ -11,7 +11,6 @@ import uz.miramarket.miramarket.auth.dto.LoginRequest;
 import uz.miramarket.miramarket.auth.dto.LogoutRequest;
 import uz.miramarket.miramarket.auth.dto.TokenResponse;
 import uz.miramarket.miramarket.auth.repository.RefreshTokenRepository;
-import uz.miramarket.miramarket.common.exception.exceptions.AvatarException;
 import uz.miramarket.miramarket.common.exception.exceptions.UserBlockedException;
 import uz.miramarket.miramarket.common.exception.exceptions.UsernameOrEmailTakenException;
 import uz.miramarket.miramarket.security.jwt.JwtService;
@@ -58,8 +57,8 @@ public class AuthService {
                 .createdAt(Instant.now())
                 .build();
 
-        if (avatar != null && !avatar.isEmpty()) {
-            user.setAvatar(avatarService.upload(avatar));
+        if (avatar != null) {
+            avatarService.replace(user, avatar);
         }
 
         userRepository.save(user);

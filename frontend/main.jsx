@@ -121,7 +121,8 @@ function App() {
       else
         note(
           {
-            400: "Проверьте введённые данные.",
+            400: action === "upload" ? "Выберите изображение до 4096 × 4096 пикселей." : "Проверьте введённые данные.",
+            413: "Файл слишком большой.",
             401: "Проверьте логин и пароль.",
             403: "Доступ запрещён.",
             409: "Эти данные уже используются.",
@@ -185,12 +186,28 @@ function App() {
             {page === "profile" ? (
               <>
                 <div className="person">
-                  <b>{user.username.slice(0, 1).toUpperCase()}</b>
+                  <img src={user.avatar} alt="Аватар" width="64" height="64" />
                   <div>
                     {user.username}
                     <p>{user.email}</p>
                   </div>
                 </div>
+                <label>
+                  Изменить аватар
+                  <input type="file" accept="image/png,image/jpeg" onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const form = new FormData();
+                    form.append("file", file);
+                    e.target.value = "";
+                    run("upload", form);
+                  }} />
+                </label>
+                {user.avatar?.startsWith("/api/avatars/") && (
+                  <button type="button" className="row" onClick={() => run("remove")}>
+                    Удалить аватар
+                  </button>
+                )}
                 {[
                   "change-email",
                   "change-password",
@@ -230,6 +247,12 @@ function App() {
                 {fields[page]?.map((name) => (
                   <Field key={name} name={name} mode={page} />
                 ))}
+                {page === "register" && (
+                  <label>
+                    Аватар (необязательно)
+                    <input type="file" name="avatar" accept="image/png,image/jpeg" />
+                  </label>
+                )}
                 <button className="primary">
                   {busy
                     ? "Подождите…"

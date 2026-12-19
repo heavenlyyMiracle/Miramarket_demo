@@ -1,5 +1,5 @@
 const proxy = {
-  "/api/": {
+  "^/(api/|images/default-avatar[.]png$)": {
     target: process.env.API_URL || "http://localhost:8080",
     changeOrigin: true,
   },
