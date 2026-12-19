@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import uz.miramarket.miramarket.auth.service.AuthService;
 import uz.miramarket.miramarket.user.dto.EmailChangeRequest;
 import uz.miramarket.miramarket.user.dto.PasswordChangeRequest;
+import uz.miramarket.miramarket.user.service.UserSecurityService;
 import uz.miramarket.miramarket.user.service.UserService;
 
 @RestController
@@ -16,8 +17,8 @@ import uz.miramarket.miramarket.user.service.UserService;
 public class UserSecurityController {
 
 
-    private final UserService userService;
     private final AuthService authService;
+    private final UserSecurityService userSecurityService;
 
 
     @PostMapping("/logout-all-devices")
@@ -29,14 +30,14 @@ public class UserSecurityController {
     @PatchMapping("/change-password")
     public ResponseEntity<Void> changePassword(@Valid @RequestBody PasswordChangeRequest passwordChangeRequest, Authentication authentication) {
 
-        userService.changePassword(passwordChangeRequest, authentication);
+        userSecurityService.changePassword(passwordChangeRequest, authentication);
 
         return ResponseEntity.accepted().build();
     }
 
     @PatchMapping("/change-email")
     public ResponseEntity<Void> changeEmail(@Valid @RequestBody EmailChangeRequest emailChangeRequest, Authentication authentication) {
-        userService.changeEmail(emailChangeRequest, authentication);
+        userSecurityService.changeEmail(emailChangeRequest, authentication);
         return ResponseEntity.accepted().build();
     }
 

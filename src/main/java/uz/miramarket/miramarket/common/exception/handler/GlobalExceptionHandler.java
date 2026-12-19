@@ -2,8 +2,7 @@ package uz.miramarket.miramarket.common.exception.handler;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import uz.miramarket.miramarket.common.exception.exceptions.InvalidTokenException;
-import uz.miramarket.miramarket.common.exception.exceptions.ItemNotFoundException;
+import uz.miramarket.miramarket.common.exception.exceptions.*;
 import uz.miramarket.miramarket.common.exception.dto.ErrorResponseDTO;
 import uz.miramarket.miramarket.common.exception.dto.ValidationErrorDTO;
 import org.springframework.http.HttpStatus;
@@ -11,8 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import uz.miramarket.miramarket.common.exception.exceptions.UserBlockedException;
-import uz.miramarket.miramarket.common.exception.exceptions.UsernameOrEmailTakenException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -64,9 +61,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, "Resource was modified concurrently", request);
     }
 
-    private ResponseEntity<ErrorResponseDTO> error(
+    public ResponseEntity<ErrorResponseDTO> error(
             HttpStatus status, String message, HttpServletRequest request) {
         return ResponseEntity.status(status)
                 .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
+
+
+
 }
