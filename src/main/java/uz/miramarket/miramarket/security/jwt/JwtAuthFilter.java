@@ -19,47 +19,35 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
 
-
     private final JwtService jwtService;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
 
-
-
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
 
         String header = request.getHeader("Authorization");
-
-        if (header != null && header.startsWith("Bearer ")) {
-
-            String token = header.substring(7);
-
-            try {
-
-                TokenData tokenData = jwtService.extractData(token);
-                if ("access".equals(tokenData.type())) {
-
-                    String username = tokenData.username();
-                    var role = List.of(new SimpleGrantedAuthority(tokenData.role()));
-
-                    var authentication =  new UsernamePasswordAuthenticationToken(username, null, role);
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
-
-                }
-
-            } catch (InvalidTokenException e) {
-                SecurityContextHolder.clearContext();
-                restAuthenticationEntryPoint.commence(request, response,
-                        new BadCredentialsException("Invalid token", e));
-                return;
-            }
-
+        if (header == null || !header.startsWith("Bearer ")) {
+            filterChain.doFilter(request, response);
+            return;
         }
 
+        TokenData tokenData;
+        try {
+            tokenData = jwtService.extractData(header.substring(7));
+            if (!"access".equals(tokenData.type())) {
+                throw new InvalidTokenException();
+            }
+        } catch (InvalidTokenException e) {
+            SecurityContextHolder.clearContext();
+            restAuthenticationEntryPoint.commence(request, response,
+                    new BadCredentialsException("Invalid token", e));
+            return;
+        }
+
+        var authorities = List.of(new SimpleGrantedAuthority(tokenData.role()));
+        var authentication = new UsernamePasswordAuthenticationToken(tokenData.username(), null, authorities);
+        SecurityContextHolder.getContext().setAuthentication(authentication);
         filterChain.doFilter(request, response);
-
-
-
     }
 }

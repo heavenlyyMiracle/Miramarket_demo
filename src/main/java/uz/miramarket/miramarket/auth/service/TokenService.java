@@ -65,6 +65,10 @@ public class TokenService {
         RefreshToken stored = refreshTokenRepository.findByTokenHash(hash(refreshToken))
                 .orElseThrow(InvalidTokenException::new);
 
+        if (!"refresh".equals(tokenData.type())) {
+            throw new InvalidTokenException();
+        }
+
         if (stored.isRevoked()) {
             revokeAll(stored.getUsername());
             throw new RefreshTokenReuseException();
