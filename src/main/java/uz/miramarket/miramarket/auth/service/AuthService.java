@@ -1,5 +1,6 @@
 package uz.miramarket.miramarket.auth.service;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uz.miramarket.miramarket.auth.dto.LoginRequest;
 import uz.miramarket.miramarket.auth.dto.LogoutRequest;
 import uz.miramarket.miramarket.auth.dto.TokenResponse;
+import uz.miramarket.miramarket.auth.entity.RefreshToken;
 import uz.miramarket.miramarket.auth.repository.RefreshTokenRepository;
 import uz.miramarket.miramarket.common.exception.exceptions.UserBlockedException;
 import uz.miramarket.miramarket.common.exception.exceptions.UsernameOrEmailTakenException;
@@ -21,6 +23,7 @@ import uz.miramarket.miramarket.user.repository.UserRepository;
 import uz.miramarket.miramarket.user.service.UserService;
 
 import java.time.Instant;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -80,4 +83,13 @@ public class AuthService {
                 .ifPresent(t -> t.setRevoked(true));
     }
 
+    public void logoutAllDevices(LogoutRequest refreshToken) {
+
+        Optional<RefreshToken> byTokenHash = refreshTokenRepository.findByTokenHash(tokenService.hash(refreshToken.refreshToken()));
+        byTokenHash.ifPresent( token -> {
+            String username = token.getUsername();
+            tokenService.revokeAll(username);
+        } );
+
+    }
 }

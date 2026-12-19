@@ -52,6 +52,11 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/logout-all-devices")
+    public ResponseEntity<Void> logoutAllDevices(@Valid @RequestBody LogoutRequest request) {
+        authService.logoutAllDevices(request);
+        return ResponseEntity.noContent().build();
+    }
 
 
 }
