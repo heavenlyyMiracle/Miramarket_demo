@@ -83,13 +83,8 @@ public class AuthService {
                 .ifPresent(t -> t.setRevoked(true));
     }
 
-    public void logoutAllDevices(LogoutRequest refreshToken) {
-
-        Optional<RefreshToken> byTokenHash = refreshTokenRepository.findByTokenHash(tokenService.hash(refreshToken.refreshToken()));
-        byTokenHash.ifPresent( token -> {
-            String username = token.getUsername();
-            tokenService.revokeAll(username);
-        } );
-
+    @Transactional
+    public void logoutAllDevices(String username) {
+        tokenService.revokeAll(username);
     }
 }
