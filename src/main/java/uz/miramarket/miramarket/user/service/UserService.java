@@ -1,11 +1,10 @@
 package uz.miramarket.miramarket.user.service;
 
-import uz.miramarket.miramarket.common.exception.exceptions.UsernameNotFoundException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import uz.miramarket.miramarket.user.entity.User;
 import uz.miramarket.miramarket.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Optional;
 
 @Service

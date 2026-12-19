@@ -12,6 +12,7 @@ import uz.miramarket.miramarket.auth.dto.LogoutRequest;
 import uz.miramarket.miramarket.auth.dto.RefreshRequest;
 import uz.miramarket.miramarket.auth.dto.TokenResponse;
 import uz.miramarket.miramarket.auth.service.AuthService;
+import uz.miramarket.miramarket.auth.service.TokenService;
 import uz.miramarket.miramarket.user.dto.RegisterRequest;
 
 @RestController
@@ -21,6 +22,7 @@ public class AuthController {
 
 
     private final AuthService authService;
+    private final TokenService tokenService;
 
 
     @PostMapping("/login")
@@ -40,8 +42,8 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<TokenResponse> refresh(@RequestBody RefreshRequest refreshRequest){
-        return ResponseEntity.ok(authService.refresh(refreshRequest));
+    public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest refreshRequest){
+        return ResponseEntity.ok(tokenService.refresh(refreshRequest));
     }
 
     @PostMapping("/logout")

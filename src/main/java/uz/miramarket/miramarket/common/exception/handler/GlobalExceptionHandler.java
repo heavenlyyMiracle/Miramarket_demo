@@ -11,6 +11,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import uz.miramarket.miramarket.common.exception.exceptions.UserBlockedException;
 import uz.miramarket.miramarket.common.exception.exceptions.UsernameOrEmailTakenException;
 
 import java.util.HashMap;
@@ -56,6 +57,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleTaken(UsernameOrEmailTakenException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ErrorResponseDTO("USERNAME_OR_EMAIL_TAKEN", ex.getMessage()));
+    }
+
+
+    @ExceptionHandler(UserBlockedException.class)
+    public ResponseEntity<ErrorResponseDTO> handleUserBlocked(UserBlockedException ex) {
+        String message = ex.getMessage();
+        ErrorResponseDTO error = new ErrorResponseDTO(HttpStatus.FORBIDDEN.name(), message);
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
     }
 
 

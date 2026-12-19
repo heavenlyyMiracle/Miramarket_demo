@@ -28,5 +28,8 @@ public class RefreshToken {
 
     @Column(nullable = false)
     private boolean revoked = false;
+
+    @Version
+    private Long version;
 }
 

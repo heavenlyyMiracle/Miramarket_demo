@@ -18,6 +18,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import uz.miramarket.miramarket.security.handler.RestAccessDeniedHandler;
+import uz.miramarket.miramarket.security.handler.RestAuthenticationEntryPointHandler;
 import uz.miramarket.miramarket.security.jwt.JwtAuthFilter;
 import uz.miramarket.miramarket.security.jwt.JwtService;
 
@@ -28,7 +30,7 @@ import uz.miramarket.miramarket.security.jwt.JwtService;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtService jwtService, RestAuthenticationEntryPointHandler restAuthenticationEntryPointHandler, RestAccessDeniedHandler restAccessDeniedHandler) throws Exception {
         return http
 
                 .csrf(AbstractHttpConfigurer::disable)
@@ -54,7 +56,11 @@ public class SecurityConfig {
 
                 } )
 
-                .exceptionHandling( exception -> exception.authenticationEntryPoint( new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)) )
+                .exceptionHandling( exception -> exception
+                        .accessDeniedHandler( restAccessDeniedHandler )
+                        .authenticationEntryPoint(restAuthenticationEntryPointHandler)
+                )
+
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class)
 
                 .build();
