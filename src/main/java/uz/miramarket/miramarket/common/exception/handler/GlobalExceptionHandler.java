@@ -1,13 +1,13 @@
 package uz.miramarket.miramarket.common.exception.handler;
 
-import org.apache.coyote.Response;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import uz.miramarket.miramarket.common.exception.exceptions.InvalidTokenException;
 import uz.miramarket.miramarket.common.exception.exceptions.ItemNotFoundException;
 import uz.miramarket.miramarket.common.exception.dto.ErrorResponseDTO;
 import uz.miramarket.miramarket.common.exception.dto.ValidationErrorDTO;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -19,16 +19,6 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
-    @ExceptionHandler(ItemNotFoundException.class)
-    public ResponseEntity<ErrorResponseDTO> handleItemNotFoundException(ItemNotFoundException ex) {
-
-        String message = ex.getMessage();
-
-        ErrorResponseDTO error = new ErrorResponseDTO(HttpStatus.NOT_FOUND.name(), message);
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
-    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ValidationErrorDTO> handleMethodArgumentNotValidException(
@@ -44,28 +34,39 @@ public class GlobalExceptionHandler {
                 .body(new ValidationErrorDTO("VALIDATION_ERROR", errors));
     }
 
-    @ExceptionHandler(InvalidTokenException.class)
-    public ResponseEntity<ErrorResponseDTO> handleInvalidTokenException(InvalidTokenException ex) {
-        String message = ex.getMessage();
-        ErrorResponseDTO error = new ErrorResponseDTO(HttpStatus.UNAUTHORIZED.name(), message);
-
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+    @ExceptionHandler(ItemNotFoundException.class)
+    public ResponseEntity<ErrorResponseDTO> handleItemNotFoundException(
+            ItemNotFoundException ex, HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidTokenException.class)
+    public ResponseEntity<ErrorResponseDTO> handleInvalidTokenException(
+            InvalidTokenException ex, HttpServletRequest request) {
+        return error(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
+    }
 
     @ExceptionHandler(UsernameOrEmailTakenException.class)
-    public ResponseEntity<ErrorResponseDTO> handleTaken(UsernameOrEmailTakenException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ErrorResponseDTO("USERNAME_OR_EMAIL_TAKEN", ex.getMessage()));
+    public ResponseEntity<ErrorResponseDTO> handleTaken(
+            UsernameOrEmailTakenException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
-
 
     @ExceptionHandler(UserBlockedException.class)
-    public ResponseEntity<ErrorResponseDTO> handleUserBlocked(UserBlockedException ex) {
-        String message = ex.getMessage();
-        ErrorResponseDTO error = new ErrorResponseDTO(HttpStatus.FORBIDDEN.name(), message);
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    public ResponseEntity<ErrorResponseDTO> handleUserBlocked(
+            UserBlockedException ex, HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponseDTO> handleOptimisticLock(
+            ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "Resource was modified concurrently", request);
+    }
 
+    private ResponseEntity<ErrorResponseDTO> error(
+            HttpStatus status, String message, HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
+    }
 }

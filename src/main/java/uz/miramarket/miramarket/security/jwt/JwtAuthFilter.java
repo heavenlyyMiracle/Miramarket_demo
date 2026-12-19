@@ -6,10 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.web.filter.OncePerRequestFilter;
+import uz.miramarket.miramarket.common.exception.exceptions.InvalidTokenException;
+import uz.miramarket.miramarket.security.handler.RestAuthenticationEntryPoint;
 
 import java.io.IOException;
 import java.util.List;
@@ -19,6 +21,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
 
     private final JwtService jwtService;
+    private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+
 
 
     @Override
@@ -31,26 +35,24 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             String token = header.substring(7);
 
-
-            if (jwtService.isValidToken(token)) {
+            try {
 
                 TokenData tokenData = jwtService.extractData(token);
-
-                String type = tokenData.type();
-
-                if ("access".equals(type)) {
+                if ("access".equals(tokenData.type())) {
 
                     String username = tokenData.username();
-                    String role = tokenData.role();
+                    var role = List.of(new SimpleGrantedAuthority(tokenData.role()));
 
-                    List<SimpleGrantedAuthority> roles = List.of(new SimpleGrantedAuthority(role));
-
-                    var auth = new UsernamePasswordAuthenticationToken(username, null, roles);
-
-                    SecurityContextHolder.getContext().setAuthentication(auth);
+                    var authentication =  new UsernamePasswordAuthenticationToken(username, null, role);
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
 
                 }
 
+            } catch (InvalidTokenException e) {
+                SecurityContextHolder.clearContext();
+                restAuthenticationEntryPoint.commence(request, response,
+                        new BadCredentialsException("Invalid token", e));
+                return;
             }
 
         }

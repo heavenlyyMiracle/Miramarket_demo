@@ -2,6 +2,7 @@ package uz.miramarket.miramarket.security.jwt;
 
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
+import uz.miramarket.miramarket.common.exception.exceptions.InvalidTokenException;
 import uz.miramarket.miramarket.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -56,22 +57,19 @@ public class JwtService {
                 .parseSignedClaims(token).getPayload();
     }
 
-    public boolean isValidToken(String token) {
-        try {
-            parseToken(token);
-            return true;
-        }catch (IllegalArgumentException | JwtException e) {
-            return false;
-        }
-    }
 
     public TokenData extractData(String token) {
-        Claims claims = parseToken(token);
-        return new TokenData(
-                claims.getSubject(),
-                claims.get("role", String.class),
-                claims.get("type", String.class)
-                );
+        try {
+            Claims claims = parseToken(token);
+
+            return new TokenData(
+                    claims.getSubject(),
+                    claims.get("role", String.class),
+                    claims.get("type", String.class)
+            );
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new InvalidTokenException("Invalid token");
+        }
     }
 
 }

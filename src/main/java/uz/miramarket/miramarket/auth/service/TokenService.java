@@ -12,6 +12,7 @@ import uz.miramarket.miramarket.auth.repository.RefreshTokenRepository;
 import uz.miramarket.miramarket.common.exception.exceptions.InvalidTokenException;
 import uz.miramarket.miramarket.common.exception.exceptions.RefreshTokenReuseException;
 import uz.miramarket.miramarket.security.jwt.JwtService;
+import uz.miramarket.miramarket.security.jwt.TokenData;
 import uz.miramarket.miramarket.user.entity.User;
 import uz.miramarket.miramarket.user.enums.Status;
 import uz.miramarket.miramarket.user.service.UserService;
@@ -59,17 +60,7 @@ public class TokenService {
     public TokenResponse refresh(RefreshRequest refreshTokenRequest) {
 
         String refreshToken = refreshTokenRequest.refreshToken();
-
-        Claims claims;
-        try {
-            claims = jwtService.parseToken(refreshToken);
-        } catch (JwtException | IllegalArgumentException e) {
-            throw new InvalidTokenException();
-        }
-
-        if (!"refresh".equals(claims.get("type", String.class))) {
-            throw new InvalidTokenException();
-        }
+        TokenData tokenData = jwtService.extractData(refreshToken);
 
         RefreshToken stored = refreshTokenRepository.findByTokenHash(hash(refreshToken))
                 .orElseThrow(InvalidTokenException::new);
@@ -79,7 +70,7 @@ public class TokenService {
             throw new RefreshTokenReuseException();
         }
 
-        User user = userService.getByUsername(claims.getSubject());
+        User user = userService.getByUsername(tokenData.username());
         if (user.getStatus() != Status.ACTIVE) {
             throw new InvalidTokenException();
         }
@@ -88,7 +79,6 @@ public class TokenService {
         return issueTokens(user);
     }
 
-    @Transactional
     public void revokeAll(String username) {
         refreshTokenRepository.revokeAllByUsername(username);
     }
