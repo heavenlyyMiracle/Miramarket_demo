@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Gamepad2,
+  Camera,
+  Trash2,
   Eye,
   EyeOff,
   ArrowRight,
@@ -17,7 +19,7 @@ import "./style.css";
 import Landscape from "./Landscape";
 import { account, login, clear } from "./api";
 const titles = {
-  login: "С возвращением!",
+  login: "С возвращением",
   register: "Создать аккаунт",
   profile: "Мой профиль",
   "change-email": "Смена почты",
@@ -85,6 +87,144 @@ function Field({ name, mode }) {
     </div>
   );
 }
+function AvatarEditor({ user, run }) {
+  const [preview, setPreview] = useState(null);
+  const [error, warn] = useState("");
+  const [confirm, ask] = useState(false);
+  const input = React.useRef(null);
+  const current = React.useRef(0);
+  React.useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+  function reset() {
+    current.current++;
+    input.current.value = "";
+    delete input.current.dataset.checking;
+    warn("");
+    setPreview(null);
+    ask(false);
+  }
+  async function select(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const version = ++current.current;
+    input.current.dataset.checking = "true";
+    ask(false);
+    setPreview(null);
+    warn("");
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    try {
+      if (!["image/jpeg", "image/png"].includes(file.type))
+        throw Error("Выберите PNG или JPEG.");
+      if (file.size > 5 * 1024 * 1024) throw Error("Файл больше 5 МБ.");
+      await img.decode();
+      if (Math.max(img.width, img.height) > 4096)
+        throw Error("Максимум 4096 пикселей по каждой стороне.");
+      if (version === current.current && input.current) {
+        delete input.current.dataset.checking;
+        setPreview(url);
+      } else URL.revokeObjectURL(url);
+    } catch (err) {
+      URL.revokeObjectURL(url);
+      if (version === current.current && input.current) {
+        reset();
+        warn(
+          err instanceof DOMException
+            ? "Не удалось открыть фото."
+            : err.message,
+        );
+      }
+    }
+  }
+  async function save() {
+    const form = new FormData();
+    form.append("file", input.current.files[0]);
+    if (await run("upload", form)) reset();
+  }
+  return (
+    <div className="editor">
+      <div className="person">
+        <img
+          src={preview || user?.avatar || "/images/default-avatar.png"}
+          alt="Аватар"
+          onError={(e) => {
+            if (!e.target.src.endsWith("/images/default-avatar.png"))
+              e.target.src = "/images/default-avatar.png";
+          }}
+        />
+        <div>
+          {user && (
+            <>
+              <strong>{user.username}</strong>
+              <p>{user.email}</p>
+            </>
+          )}
+          <input
+            hidden
+            ref={input}
+            name="avatar"
+            type="file"
+            accept="image/png,image/jpeg"
+            onChange={select}
+          />
+          <div className="actions">
+            <button type="button" onClick={() => input.current.click()}>
+              <Camera />
+              {user || preview ? "Выбрать фото" : "Добавить фото"}
+            </button>
+            {preview && (
+              <button type="button" onClick={reset}>
+                Отменить
+              </button>
+            )}
+            {!preview &&
+              !confirm &&
+              user?.avatar?.startsWith("/api/avatars/") && (
+                <button
+                  className="danger"
+                  type="button"
+                  onClick={() => ask(true)}
+                >
+                  <Trash2 />
+                  Удалить
+                </button>
+              )}
+          </div>
+          {!user && <small>Необязательно · PNG или JPEG до 5 МБ</small>}
+        </div>
+      </div>
+      {user && preview && (
+        <button type="button" className="primary" onClick={save}>
+          Сохранить фото
+        </button>
+      )}
+      {confirm && (
+        <div className="actions">
+          Удалить фото?
+          <button
+            type="button"
+            className="danger"
+            onClick={async () => {
+              if (await run("remove")) reset();
+            }}
+          >
+            Да, удалить
+          </button>
+          <button type="button" onClick={reset}>
+            Отмена
+          </button>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function App() {
   const [page, set] = useState("login"),
     [user, profile] = useState(null),
@@ -112,7 +252,15 @@ function App() {
         if (action.startsWith("logout")) return reset("Вы вышли из аккаунта.");
       }
       profile(await account("profile"));
-      go("profile", action === "change-email" ? "Почта обновлена." : "");
+      go(
+        "profile",
+        {
+          "change-email": "Почта обновлена.",
+          upload: "Фото обновлено.",
+          remove: "Фото удалено.",
+        }[action],
+      );
+      return true;
     } catch (e) {
       if (e.message === "expired")
         reset("Не удалось обновить сессию. Войдите заново.");
@@ -121,7 +269,10 @@ function App() {
       else
         note(
           {
-            400: action === "upload" ? "Выберите изображение до 4096 × 4096 пикселей." : "Проверьте введённые данные.",
+            400:
+              action === "upload"
+                ? "Выберите изображение до 4096 × 4096 пикселей."
+                : "Проверьте введённые данные.",
             413: "Файл слишком большой.",
             401: "Проверьте логин и пароль.",
             403: "Доступ запрещён.",
@@ -145,9 +296,9 @@ function App() {
         <section>
           <small>ИГРОВОЙ МАРКЕТПЛЕЙС</small>
           <h2>
-            Твой мир.
+            Твой игровой
             <br />
-            Твои правила.
+            профиль.
           </h2>
         </section>
       </aside>
@@ -156,7 +307,8 @@ function App() {
           key={page}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy)
+            if (e.currentTarget.querySelector("[data-checking]")) return;
+            if (!busy && page !== "profile")
               run(page, Object.fromEntries(new FormData(e.currentTarget)));
           }}
         >
@@ -179,35 +331,13 @@ function App() {
             {auth && (
               <p>
                 {page === "login"
-                  ? "Войдите в свой аккаунт MiraMarket."
+                  ? "Введите логин и пароль для входа."
                   : "Укажите данные для входа в MiraMarket."}
               </p>
             )}
             {page === "profile" ? (
               <>
-                <div className="person">
-                  <img src={user.avatar} alt="Аватар" width="64" height="64" />
-                  <div>
-                    {user.username}
-                    <p>{user.email}</p>
-                  </div>
-                </div>
-                <label>
-                  Изменить аватар
-                  <input type="file" accept="image/png,image/jpeg" onChange={(e) => {
-                    const file = e.target.files[0];
-                    if (!file) return;
-                    const form = new FormData();
-                    form.append("file", file);
-                    e.target.value = "";
-                    run("upload", form);
-                  }} />
-                </label>
-                {user.avatar?.startsWith("/api/avatars/") && (
-                  <button type="button" className="row" onClick={() => run("remove")}>
-                    Удалить аватар
-                  </button>
-                )}
+                <AvatarEditor user={user} run={run} />
                 {[
                   "change-email",
                   "change-password",
@@ -247,12 +377,7 @@ function App() {
                 {fields[page]?.map((name) => (
                   <Field key={name} name={name} mode={page} />
                 ))}
-                {page === "register" && (
-                  <label>
-                    Аватар (необязательно)
-                    <input type="file" name="avatar" accept="image/png,image/jpeg" />
-                  </label>
-                )}
+                {page === "register" && <AvatarEditor />}
                 <button className="primary">
                   {busy
                     ? "Подождите…"
