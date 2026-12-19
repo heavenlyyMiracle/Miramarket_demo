@@ -43,9 +43,15 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(UsernameOrEmailTakenException.class)
+    @ExceptionHandler({EmailChangeException.class, PasswordChangeException.class})
+    public ResponseEntity<ErrorResponseDTO> handleAccountChange(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({UsernameOrEmailTakenException.class, SlugAlreadyTakenException.class})
     public ResponseEntity<ErrorResponseDTO> handleTaken(
-            UsernameOrEmailTakenException ex, HttpServletRequest request) {
+            RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
@@ -66,7 +72,4 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status)
                 .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
-
-
-
 }

@@ -32,13 +32,13 @@ public class UserSecurityController {
 
         userSecurityService.changePassword(passwordChangeRequest, authentication);
 
-        return ResponseEntity.accepted().build();
+        return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/change-email")
     public ResponseEntity<Void> changeEmail(@Valid @RequestBody EmailChangeRequest emailChangeRequest, Authentication authentication) {
         userSecurityService.changeEmail(emailChangeRequest, authentication);
-        return ResponseEntity.accepted().build();
+        return ResponseEntity.noContent().build();
     }
 
 
