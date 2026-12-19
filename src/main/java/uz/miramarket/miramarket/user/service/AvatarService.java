@@ -2,6 +2,9 @@ package uz.miramarket.miramarket.user.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -34,6 +37,7 @@ public class AvatarService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    @CacheEvict(cacheNames = "cacheAvatar", key = "#user.avatar")
     public void replace(User user, MultipartFile file) {
         String previous = user.getAvatar();
         String next = file == null ? null : UUID.randomUUID().toString();
@@ -86,6 +90,7 @@ public class AvatarService {
         return uploadDir.resolve(id + ".png");
     }
 
+    @Cacheable(cacheNames = "cacheAvatar", key = "#id")
     public Resource getAvatar(UUID id) {
         Resource resource = new FileSystemResource(path(id.toString()));
         if (!resource.isReadable()) throw new AvatarNotFoundException("Avatar not found");

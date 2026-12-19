@@ -26,17 +26,5 @@ public class UserController {
         return ResponseEntity.ok(userProfile);
     }
 
-    @PostMapping("/upload-avatar")
-    public ResponseEntity<Void> upload(@AuthenticationPrincipal String username,
-                         @RequestParam("file") MultipartFile file) {
 
-        userService.changeAvatar(username, file);
-        return ResponseEntity.noContent().build();
-    }
-
-    @DeleteMapping("/avatar")
-    public ResponseEntity<Void> deleteAvatar(@AuthenticationPrincipal String username) {
-        userService.changeAvatar(username, null);
-        return ResponseEntity.noContent().build();
-    }
 }
