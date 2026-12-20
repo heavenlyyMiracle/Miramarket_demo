@@ -34,4 +34,8 @@ public class Category {
     @Builder.Default
     @Column(nullable = false)
     private boolean active = true;
+
+    @Version
+    private Long version;
+
 }

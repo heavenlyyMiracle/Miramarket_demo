@@ -1,8 +1,10 @@
 package uz.miramarket.miramarket.catalog.category.controller;
 
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import uz.miramarket.miramarket.catalog.category.dto.CategoryRequest;
 import uz.miramarket.miramarket.catalog.category.dto.CategoryResponse;
@@ -10,14 +12,12 @@ import uz.miramarket.miramarket.catalog.category.service.CategoryService;
 
 @RestController
 @RequestMapping("/api/admin/category")
+@PreAuthorize("hasRole('ADMIN')")
+@RequiredArgsConstructor
 public class AdminCategoryController {
 
 
     private final CategoryService categoryService;
-
-    public AdminCategoryController(CategoryService categoryService) {
-        this.categoryService = categoryService;
-    }
 
     @PostMapping("/create")
     public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest categoryRequest){
@@ -27,9 +27,11 @@ public class AdminCategoryController {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryResponse);
     }
 
+    @PostMapping("/delete/{id}")
+    public ResponseEntity<Void> deleteCategory(@PathVariable Long id){
 
+        categoryService.delete(id);
 
-
-
-
+        return ResponseEntity.noContent().build();
+    }
 }

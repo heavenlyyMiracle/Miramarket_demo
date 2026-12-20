@@ -3,7 +3,7 @@ const security = "/user/security/";
 async function send(path, body, access) {
   const multipart = body instanceof FormData;
   const response = await fetch("/api" + path, {
-    method: path === "/user/me/avatar" ? "DELETE" : !body
+    method: path === "/avatars/avatar" ? "DELETE" : !body
       ? "GET"
       : path.startsWith(security + "change")
         ? "PATCH"
@@ -40,11 +40,24 @@ export async function account(action, data) {
     return send("/auth/logout", { refreshToken: tokens.refreshToken });
   const paths = {
     profile: "/user/me",
-    upload: "/user/me/upload-avatar",
-    remove: "/user/me/avatar",
+    upload: "/avatars/upload-avatar",
+    remove: "/avatars/avatar",
   };
   const path = paths[action] ?? security + action;
+  return authorized(path, data);
+}
+
+export function catalog(path) {
+  return send("/games" + path);
+}
+
+export function admin(path, data) {
+  return authorized("/admin/" + path, data);
+}
+
+async function authorized(path, data) {
   const current = tokens;
+  if (!current) throw new Error("expired");
   try {
     return await send(path, data, current.accessToken);
   } catch (e) {

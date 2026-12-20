@@ -1,8 +1,6 @@
 package uz.miramarket.miramarket.user.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
@@ -29,7 +27,6 @@ public class UserService {
     }
 
 
-    @Cacheable(cacheNames = "cacheProfile", key = "#authentication.name")
     public UserResponse getProfile(Authentication authentication) {
 
         User user = getByUsername(authentication.getName());

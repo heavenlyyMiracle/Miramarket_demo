@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Gamepad2,
+  Settings2,
   Camera,
   Trash2,
   Eye,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
+import Catalog from "./Catalog";
 import Landscape from "./Landscape";
 import { account, login, clear } from "./api";
 const titles = {
@@ -226,6 +228,7 @@ function AvatarEditor({ user, run }) {
 }
 
 function App() {
+  const [screen, browse] = useState("catalog");
   const [page, set] = useState("login"),
     [user, profile] = useState(null),
     [msg, note] = useState(""),
@@ -284,6 +287,13 @@ function App() {
       wait(false);
     }
   }
+  if (screen !== "account") return (
+    <Catalog startInAdmin={screen === "admin"} user={user} openAccount={(mode, message) => {
+      if (mode === "expired") reset("Сессия истекла. Войдите заново.");
+      else go(user ? "profile" : mode, message);
+      browse("account");
+    }} />
+  );
   const auth = !user;
   return (
     <main>
@@ -313,6 +323,9 @@ function App() {
           }}
         >
           <fieldset disabled={busy}>
+            <button type="button" className="to-catalog" onClick={() => browse("catalog")}>
+              <ChevronRight /> Каталог игр
+            </button>
             {auth && (
               <nav>
                 {["login", "register"].map((p, i) => (
@@ -338,6 +351,11 @@ function App() {
             {page === "profile" ? (
               <>
                 <AvatarEditor user={user} run={run} />
+                {user.role === "ROLE_ADMIN" && (
+                  <button type="button" className="primary" onClick={() => browse("admin")}>
+                    <Settings2 /> Панель администратора
+                  </button>
+                )}
                 {[
                   "change-email",
                   "change-password",

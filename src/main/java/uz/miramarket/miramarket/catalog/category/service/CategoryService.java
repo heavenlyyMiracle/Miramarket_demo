@@ -2,13 +2,15 @@ package uz.miramarket.miramarket.catalog.category.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import uz.miramarket.miramarket.catalog.category.dto.CategoryRequest;
 import uz.miramarket.miramarket.catalog.category.dto.CategoryResponse;
 import uz.miramarket.miramarket.catalog.category.entity.Category;
 import uz.miramarket.miramarket.catalog.category.repository.CategoryRepository;
 import uz.miramarket.miramarket.catalog.game.entity.Game;
 import uz.miramarket.miramarket.catalog.game.repository.GameRepository;
-import uz.miramarket.miramarket.common.exception.exceptions.ItemNotFoundException;
+import uz.miramarket.miramarket.common.exception.exceptions.CategoryNotFoundException;
+import uz.miramarket.miramarket.common.exception.exceptions.GameNotFoundException;
 import uz.miramarket.miramarket.common.exception.exceptions.SlugAlreadyTakenException;
 
 import java.util.List;
@@ -28,9 +30,10 @@ public class CategoryService {
                 .toList();
     }
 
+    @Transactional
     public CategoryResponse create(CategoryRequest request) {
         Game game = gameRepository.findById(request.gameId())
-                .orElseThrow(() -> new ItemNotFoundException("GAME_NOT_FOUND"));
+                .orElseThrow(() -> new GameNotFoundException("GAME_NOT_FOUND"));
 
         if (categoryRepository.existsByGameIdAndSlug(game.getId(), request.slug())) {
             throw new SlugAlreadyTakenException("SLUG_TAKEN");
@@ -47,5 +50,12 @@ public class CategoryService {
 
     private CategoryResponse toResponse(Category c) {
         return new CategoryResponse(c.getId(), c.getName(), c.getSlug());
+    }
+
+    @Transactional
+    public void delete(Long categoryId) {
+        Category category = categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new CategoryNotFoundException("CATEGORY_NOT_FOUND"));
+        category.setActive(false);
     }
 }

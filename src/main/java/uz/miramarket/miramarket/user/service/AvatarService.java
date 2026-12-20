@@ -37,7 +37,6 @@ public class AvatarService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    @CacheEvict(cacheNames = "cacheAvatar", key = "#user.avatar")
     public void replace(User user, MultipartFile file) {
         String previous = user.getAvatar();
         String next = file == null ? null : UUID.randomUUID().toString();
@@ -90,7 +89,6 @@ public class AvatarService {
         return uploadDir.resolve(id + ".png");
     }
 
-    @Cacheable(cacheNames = "cacheAvatar", key = "#id")
     public Resource getAvatar(UUID id) {
         Resource resource = new FileSystemResource(path(id.toString()));
         if (!resource.isReadable()) throw new AvatarNotFoundException("Avatar not found");
