@@ -59,6 +59,12 @@ public class GameService {
                 .orElseThrow(() -> new GameNotFoundException("GAME_NOT_FOUND"));
     }
 
+    public GameResponse getBySlug(String slug) {
+        return gameRepository.findBySlugAndActiveTrue(slug)
+                .map(this::toResponse)
+                .orElseThrow(() -> new GameNotFoundException("GAME_NOT_FOUND"));
+    }
+
     public Page<GameResponse> getByPage(Pageable pageable) {
         return gameRepository.findByActiveTrueOrderByNameAscIdAsc(pageable).map(this::toResponse);
     }

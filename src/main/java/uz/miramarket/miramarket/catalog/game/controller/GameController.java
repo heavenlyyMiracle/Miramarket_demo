@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +28,11 @@ public class GameController {
     ) {
         var pageable = PageRequest.of(page - 1, size);
         return ResponseEntity.ok(PageResponse.from(gameService.getByPage(pageable)));
+    }
+
+    @GetMapping("/slug/{slug}")
+    public GameResponse getBySlug(@PathVariable String slug) {
+        return gameService.getBySlug(slug);
     }
 
     @GetMapping("/search")

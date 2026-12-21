@@ -10,6 +10,9 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     boolean existsByGameIdAndSlug(Long gameId, String slug);
 
+    Optional<Category> findByGame_SlugAndSlugAndGame_ActiveTrueAndActiveTrue(String gameSlug, String slug);
+
+
     List<Category> findByGameSlugAndGameActiveTrueAndActiveTrueOrderBySortOrder(String gameSlug);
 
 }

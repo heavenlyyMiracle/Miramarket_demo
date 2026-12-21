@@ -11,7 +11,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import uz.miramarket.miramarket.catalog.listing.dto.ListingCreateRequest;
 import uz.miramarket.miramarket.catalog.listing.dto.ListingResponse;
+import uz.miramarket.miramarket.catalog.listing.dto.SellerPage;
 import uz.miramarket.miramarket.catalog.listing.dto.ListingUpdateRequest;
+import uz.miramarket.miramarket.catalog.listing.enums.ListingStatus;
 import uz.miramarket.miramarket.catalog.listing.service.ListingService;
 import uz.miramarket.miramarket.common.dto.PageResponse;
 
@@ -29,13 +31,22 @@ public class ListingController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
     ) {
         return ResponseEntity.ok(
-                PageResponse.from(listingService.getByCategory(categoryId, PageRequest.of(page - 1, size)))
+                PageResponse.from(listingService.getByCategory(categoryId, PageRequest.of(page - 1, size), ListingStatus.ACTIVE))
         );
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ListingResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(listingService.getById(id));
+        return ResponseEntity.ok(listingService.getById(id, ListingStatus.ACTIVE));
+    }
+
+    @GetMapping("/seller")
+    public SellerPage getSellerPage(
+            @RequestParam String username,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+    ) {
+        return listingService.getSellerPage(username, PageRequest.of(page - 1, size));
     }
 
     @GetMapping("/mine")

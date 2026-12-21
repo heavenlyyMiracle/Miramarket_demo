@@ -39,6 +39,25 @@ public class Listing {
     @Column(nullable = false, length = 150)
     private String title;
 
+    @Setter(AccessLevel.NONE)
+    @Column(length = ListingSlug.MAX_LENGTH)
+    private String slug;
+
+    @PrePersist
+    void initializeSlug() {
+        slug = ListingSlug.fromTitle(title);
+    }
+
+    public String getSlug() {
+        return slug == null ? ListingSlug.fromTitle(title) : slug;
+    }
+
+    public void setTitle(String title) {
+        // Preserve the original URL of listings created before the slug column existed.
+        if (id != null && slug == null && this.title != null) initializeSlug();
+        this.title = title;
+    }
+
     @Column(nullable = false, length = 5000)
     private String description;
 
@@ -62,6 +81,7 @@ public class Listing {
     )
     @OrderColumn(name = "position")
     @Column(name = "image_url", nullable = false)
+    @Builder.Default
     private List<String> images = new ArrayList<>();
 
 

@@ -37,6 +37,18 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    @ExceptionHandler(ListingForbiddenException.class)
+    public ResponseEntity<ErrorResponseDTO> handleListingForbidden(
+            ListingForbiddenException ex, HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ListingModerationException.class)
+    public ResponseEntity<ErrorResponseDTO> handleListingModeration(
+            ListingModerationException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(InvalidTokenException.class)
     public ResponseEntity<ErrorResponseDTO> handleInvalidTokenException(
             InvalidTokenException ex, HttpServletRequest request) {

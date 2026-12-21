@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import uz.miramarket.miramarket.catalog.category.dto.CategoryRequest;
+import uz.miramarket.miramarket.catalog.category.dto.CategoryCreateRequest;
 import uz.miramarket.miramarket.catalog.category.dto.CategoryResponse;
 import uz.miramarket.miramarket.catalog.category.service.CategoryService;
 
@@ -20,7 +20,7 @@ public class AdminCategoryController {
     private final CategoryService categoryService;
 
     @PostMapping("/create")
-    public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryRequest categoryRequest){
+    public ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CategoryCreateRequest categoryRequest){
 
         CategoryResponse categoryResponse = categoryService.create(categoryRequest);
 

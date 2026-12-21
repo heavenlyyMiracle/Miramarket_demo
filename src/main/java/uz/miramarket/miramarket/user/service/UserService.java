@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import uz.miramarket.miramarket.user.dto.UserResponse;
 import uz.miramarket.miramarket.user.entity.User;
+import uz.miramarket.miramarket.user.enums.Status;
+import uz.miramarket.miramarket.common.exception.exceptions.ItemNotFoundException;
 import uz.miramarket.miramarket.user.repository.UserRepository;
 
 import java.util.Optional;
@@ -26,6 +28,12 @@ public class UserService {
         return optional.orElseThrow(() -> new UsernameNotFoundException("Username not found"));
     }
 
+
+    public User getActiveSeller(String username) {
+        return userRepository.findByUsername(username)
+                .filter(user -> user.getStatus() == Status.ACTIVE)
+                .orElseThrow(() -> new ItemNotFoundException("SELLER_NOT_FOUND"));
+    }
 
     public UserResponse getProfile(Authentication authentication) {
 

@@ -7,7 +7,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uz.miramarket.miramarket.catalog.game.entity.Game;
 
+import java.util.Optional;
+
 public interface GameRepository extends JpaRepository<Game, Long> {
+
+    Optional<Game> findBySlugAndActiveTrue(String slug);
 
     boolean existsBySlug(String slug);
 

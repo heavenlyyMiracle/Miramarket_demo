@@ -1,8 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Gamepad2,
-  Settings2,
   Camera,
   Trash2,
   Eye,
@@ -11,19 +10,22 @@ import {
   LockKeyhole,
   Mail,
   User,
-  LogOut,
-  MonitorOff,
   ChevronRight,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
 import Catalog from "./Catalog";
+import { productAddress } from "./productRoute";
+import { catalogDestination } from "./catalogRoute";
+import Profile from "./Profile";
+import { Modal } from "./MarketUI";
+import "./night.css";
 import Landscape from "./Landscape";
-import { account, login, clear } from "./api";
+import { account, login, clear, hasSession } from "./api";
 const titles = {
   login: "С возвращением",
   register: "Создать аккаунт",
-  profile: "Мой профиль",
+  avatar: "Фото профиля",
   "change-email": "Смена почты",
   "change-password": "Смена пароля",
   "logout-all-devices": "Выйти на всех устройствах?",
@@ -146,7 +148,7 @@ function AvatarEditor({ user, run }) {
   async function save() {
     const form = new FormData();
     form.append("file", input.current.files[0]);
-    if (await run("upload", form)) reset();
+    await run("upload", form);
   }
   return (
     <div className="editor">
@@ -212,7 +214,7 @@ function AvatarEditor({ user, run }) {
             type="button"
             className="danger"
             onClick={async () => {
-              if (await run("remove")) reset();
+              await run("remove");
             }}
           >
             Да, удалить
@@ -228,33 +230,78 @@ function AvatarEditor({ user, run }) {
 }
 
 function App() {
+  const [destination, navigate] = useState(catalogDestination);
+  useEffect(() => {
+    function syncCatalog() {
+      if (productAddress()) return;
+      const next = catalogDestination();
+      navigate(current => {
+        if (next && current?.game?.slug === next.gameSlug) return {...next, game:current.game};
+        if (!next && ["mine","admin"].includes(current?.mode)) return current;
+        return next;
+      });
+    }
+    window.addEventListener("popstate", syncCatalog);
+    return () => window.removeEventListener("popstate", syncCatalog);
+  }, []);
   const [screen, browse] = useState("catalog");
   const [page, set] = useState("login"),
     [user, profile] = useState(null),
     [msg, note] = useState(""),
     [busy, wait] = useState(false);
+  const [session, setSession] = useState(() => hasSession() ? "checking" : "ready");
+  useEffect(() => {
+    if (session !== "checking") return;
+    let live = true;
+    account("profile").then(data => {
+      if (!live) return;
+      profile(data);
+      setSession("ready");
+    }).catch(error => {
+      if (!live) return;
+      if (error.message === "expired" || [401, 403].includes(error.status)) {
+        clear();
+        setSession("ready");
+      } else {
+        setSession("unavailable");
+      }
+    });
+    return () => { live = false; };
+  }, [session]);
+
   function go(next, message = "") {
     set(next);
     note(message);
   }
   function reset(message) {
     clear();
+    history.replaceState(null, "", "/");
+    browse("account");
+    navigate(null);
     profile(null);
     go("login", message);
   }
   async function run(action, data) {
+    let registered = false;
     wait(true);
     note("");
     try {
-      if (action === "login" || action === "register")
+      if (action === "login" || action === "register") {
         await login(action, data);
-      else {
+        registered = action === "register";
+      } else {
         await account(action, data);
         if (action === "change-password")
           return reset("Пароль изменён. Войдите заново.");
         if (action.startsWith("logout")) return reset("Вы вышли из аккаунта.");
       }
       profile(await account("profile"));
+      if (action === "register" || action === "login") {
+        history.replaceState(null, "", "/");
+        navigate(null);
+        browse("catalog");
+        window.scrollTo(0, 0);
+      }
       go(
         "profile",
         {
@@ -265,7 +312,13 @@ function App() {
       );
       return true;
     } catch (e) {
-      if (e.message === "expired")
+      if (registered)
+        reset("Аккаунт создан, но профиль не загрузился. Войдите снова.");
+      else if (e.avatarFailed)
+        note(action === "register"
+          ? "Сервер не смог сохранить аватар. Уберите фото и повторите регистрацию."
+          : "Сервер не смог сохранить аватар. Попробуйте позже.");
+      else if (e.message === "expired")
         reset("Не удалось обновить сессию. Войдите заново.");
       else if (action === "logout")
         reset("Локальный выход выполнен. Сервер не подтвердил отзыв сессии.");
@@ -280,6 +333,8 @@ function App() {
             401: "Проверьте логин и пароль.",
             403: "Доступ запрещён.",
             409: "Эти данные уже используются.",
+            500: "Внутренняя ошибка сервера. Повторите попытку позже.",
+            502: "Сервер недоступен. Повторите попытку позже.",
           }[e.status] ||
             "Не удалось выполнить запрос. Проверьте данные и подключение к серверу.",
         );
@@ -287,14 +342,52 @@ function App() {
       wait(false);
     }
   }
-  if (screen !== "account") return (
-    <Catalog startInAdmin={screen === "admin"} user={user} openAccount={(mode, message) => {
-      if (mode === "expired") reset("Сессия истекла. Войдите заново.");
-      else go(user ? "profile" : mode, message);
-      browse("account");
-    }} />
+  if (session !== "ready") return (
+    <div className="session-check">
+      <Gamepad2 />
+      {session === "checking" ? <p role="status">Восстанавливаем сессию…</p> : <>
+        <p role="alert">Не удалось загрузить профиль. Проверьте подключение к серверу.</p>
+        <button className="secondary" onClick={() => setSession("checking")}>Повторить</button>
+        <button onClick={() => { clear(); setSession("ready"); }}>Выйти из аккаунта</button>
+      </>}
+    </div>
   );
-  const auth = !user;
+  function settings() {
+    if (!["avatar", "change-email", "change-password", "logout-all-devices"].includes(page)) return null;
+    const close = () => go("profile");
+    return <Modal title={titles[page]} busy={busy} close={close}>
+      <form onSubmit={e => {
+        e.preventDefault();
+        if (!busy && page !== "avatar") run(page, Object.fromEntries(new FormData(e.currentTarget)));
+      }}>
+        <fieldset disabled={busy}>
+          {page === "avatar" ? <>
+            <AvatarEditor user={user} run={run} />
+            <p>PNG или JPEG до 5 МБ, не более 4096 × 4096 пикселей.</p>
+          </> : <>
+            {page === "logout-all-devices" && <p>Для повторного входа понадобится пароль. На других устройствах доступ сохранится до истечения текущего токена.</p>}
+            {fields[page]?.map(name => <Field key={name} name={name} mode={page} />)}
+            <button className="primary">{busy ? "Подождите…" : page === "logout-all-devices" ? "Выйти везде" : "Сохранить"}</button>
+            <button type="button" onClick={close}>Отмена</button>
+          </>}
+          {msg && <p role="alert">{msg}</p>}
+        </fieldset>
+      </form>
+    </Modal>;
+  }
+  if (screen !== "account") return (
+    <Catalog destination={destination} navigate={navigate} user={user}
+      renderProfile={actions => <Profile {...actions} user={user} go={go} run={run} busy={busy}
+        message={page === "profile" ? msg : ""}>{settings()}</Profile>}
+      openAccount={(mode, message) => {
+        if (mode === "expired") reset("Сессия истекла. Войдите заново.");
+        else if (mode === "profile") go("profile");
+        else {
+          go(mode, message);
+          browse("account");
+        }
+      }} />
+  );
   return (
     <main>
       <aside>
@@ -323,11 +416,10 @@ function App() {
           }}
         >
           <fieldset disabled={busy}>
-            <button type="button" className="to-catalog" onClick={() => browse("catalog")}>
+            <button type="button" className="to-catalog" onClick={() => { history.replaceState(null, "", "/"); navigate(null); browse("catalog"); }}>
               <ChevronRight /> Каталог игр
             </button>
-            {auth && (
-              <nav>
+            <nav>
                 {["login", "register"].map((p, i) => (
                   <button
                     type="button"
@@ -338,87 +430,15 @@ function App() {
                     {i ? "Регистрация" : "Вход"}
                   </button>
                 ))}
-              </nav>
-            )}
+            </nav>
             <h1>{titles[page]}</h1>
-            {auth && (
-              <p>
-                {page === "login"
-                  ? "Введите логин и пароль для входа."
-                  : "Укажите данные для входа в MiraMarket."}
-              </p>
-            )}
-            {page === "profile" ? (
-              <>
-                <AvatarEditor user={user} run={run} />
-                {user.role === "ROLE_ADMIN" && (
-                  <button type="button" className="primary" onClick={() => browse("admin")}>
-                    <Settings2 /> Панель администратора
-                  </button>
-                )}
-                {[
-                  "change-email",
-                  "change-password",
-                  "logout-all-devices",
-                  "logout",
-                ].map((p, i) => {
-                  const Icon = [Mail, LockKeyhole, MonitorOff, LogOut][i];
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      className="row"
-                      onClick={() => (i === 3 ? run(p) : go(p))}
-                    >
-                      <Icon />
-                      {
-                        [
-                          "Изменить почту",
-                          "Изменить пароль",
-                          "Выйти на всех устройствах",
-                          "Выйти",
-                        ][i]
-                      }
-                      <ChevronRight />
-                    </button>
-                  );
-                })}
-              </>
-            ) : (
-              <>
-                {page === "logout-all-devices" && (
-                  <p>
-                    Все сеансы потеряют возможность продления. Выданные токены
-                    доступа действуют до истечения срока.
-                  </p>
-                )}
-                {fields[page]?.map((name) => (
-                  <Field key={name} name={name} mode={page} />
-                ))}
-                {page === "register" && <AvatarEditor />}
-                <button className="primary">
-                  {busy
-                    ? "Подождите…"
-                    : auth
-                      ? page === "login"
-                        ? "Войти"
-                        : "Создать аккаунт"
-                      : page === "logout-all-devices"
-                        ? "Выйти везде"
-                        : "Сохранить"}
-                  <ArrowRight />
-                </button>
-                {!auth && (
-                  <button
-                    className="back"
-                    type="button"
-                    onClick={() => go("profile")}
-                  >
-                    Отмена
-                  </button>
-                )}
-              </>
-            )}
+            <p>{page === "login" ? "Введите логин и пароль для входа." : "Укажите данные для входа в MiraMarket."}</p>
+            {fields[page]?.map(name => <Field key={name} name={name} mode={page} />)}
+            {page === "register" && <AvatarEditor />}
+            <button className="primary">
+              {busy ? "Подождите…" : page === "login" ? "Войти" : "Создать аккаунт"}
+              <ArrowRight />
+            </button>
             {msg && <p role="status">{msg}</p>}
           </fieldset>
         </form>
