@@ -1,0 +1,59 @@
+import React from "react";
+import { ArrowUpRight } from "lucide-react";
+
+function Gem() {
+  return <svg viewBox="0 0 216 164" aria-hidden="true">
+    <defs>
+      <linearGradient id="facet" x2=".8" y2="1">
+        <stop stopColor="white"/><stop offset=".42" stopColor="#42eaff"/><stop offset="1" stopColor="#285aff"/>
+      </linearGradient>
+    </defs>
+    <g transform="rotate(13 108 82)">
+      <path d="M102 6 164 38 177 92 117 155 46 115 36 58Z" fill="#4188ff"/>
+      <path d="M36 58 102 6 138 40 80 68Z" fill="url(#facet)"/>
+      <path d="M102 6 164 38 138 40Z" fill="#b5faff"/>
+      <path d="M138 40 164 38 177 92 153 81Z" fill="#83eaff"/>
+      <path d="M80 68 138 40 153 81 110 121Z" fill="url(#facet)"/>
+      <path d="M80 68 110 121 46 115Z" fill="#1961ea"/>
+      <path d="M46 115 110 121 117 155Z" fill="#83dfff"/>
+      <path d="M153 81 177 92 117 155 110 121Z" fill="#3f4ded"/>
+      <path d="M36 58 80 68 46 115Z" fill="#59ceff"/>
+      <path d="M36 58 80 68 138 40 153 81 110 121 80 68" fill="none" stroke="white" opacity=".65"/>
+    </g>
+    <path d="m61 25 4 16 17 4-17 4-4 16-4-16-16-4 16-4zm105 77 3 10 10 3-10 3-3 10-3-10-10-3 10-3z" fill="white"/>
+  </svg>;
+}
+
+function Coins() {
+  return <svg viewBox="0 0 216 164" aria-hidden="true">
+    <defs>
+      <linearGradient id="gold" x2=".8" y2="1">
+        <stop stopColor="#fffbd2"/><stop offset=".4" stopColor="#ffdd5b"/><stop offset="1" stopColor="#ff8623"/>
+      </linearGradient>
+      <g id="coin">
+        <circle cy="8" r="58" fill="#e76317" stroke="#ff9b30" strokeWidth="3"/>
+        <circle r="57" fill="url(#gold)" stroke="#fff1a0" strokeWidth="3"/>
+        <circle r="44" fill="#ffab26" stroke="#f1861e" strokeWidth="4"/>
+        <path d="M-30 21V-22H-16L0-4 16-22H30V21H15V-1L0 15-15-1V21Z" fill="#dc681d" transform="translate(0 4)"/>
+        <path d="M-30 21V-22H-16L0-4 16-22H30V21H15V-1L0 15-15-1V21Z" fill="#fff2a4"/>
+      </g>
+    </defs>
+    <use href="#coin" transform="translate(53 46) rotate(-34) scale(.46 .29)"/>
+    <use href="#coin" transform="translate(131 69) rotate(26) scale(1 .93)"/>
+    <use href="#coin" transform="translate(70 120) rotate(-21) scale(.69 .52)"/>
+    <path fill="white" d="m169 14 4 14 14 4-14 4-4 14-4-14-14-4 14-4zm-121 58 3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/>
+  </svg>;
+}
+
+export default function Promos({ sell, account, user }) {
+  return <div className="promos">
+    <button onClick={sell}>
+      <strong>Продай игровые<br/>предметы</strong>
+      <span>Разместить объявление <ArrowUpRight /></span><Coins />
+    </button>
+    <button onClick={account}>
+      <strong>{user ? <>Твои<br/>объявления</> : <>Создай свой<br/>профиль</>}</strong>
+      <span>{user ? "Проверить статус" : "Зарегистрироваться"} <ArrowUpRight /></span><Gem />
+    </button>
+  </div>;
+}

@@ -1,0 +1,45 @@
+.personal { max-width:1000px; padding-top:34px }
+.personal h1 { margin-bottom:24px; font-size:30px }
+.personal-grid { display:grid; grid-template-columns:minmax(0, 2fr) minmax(0, 3fr); align-items:start; gap:24px }
+.identity,.settings-panel { border-radius:22px; background:var(--panel); overflow:hidden; border:1px solid var(--edge) }
+.profile-art { height:150px; overflow:hidden }
+.profile-art svg { width:100%; height:100% }
+.identity-body { padding:0 24px 26px; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:12px; text-align:center }
+.portrait { position:relative; height:112px; width:112px; margin-top:-56px; border-radius:50%; border:5px solid var(--panel); background:linear-gradient(140deg,#445ce4,#2188ed); color:white; font-size:42px }
+.portrait img { width:100%; height:100%; border-radius:50%; object-fit:cover }
+.portrait span { position:absolute; bottom:-3px; right:-3px; background:#277cf9; color:white; border:3px solid var(--panel); display:grid; place-items:center; border-radius:50%; width:38px; height:38px }
+.portrait:hover span { background:#509cff }
+.identity-body h2 { max-width:100% }
+.identity-body p,.role { display:flex; align-items:center; gap:7px; font-size:14px }
+.role { color:#85b3ff; font-weight:700 }
+.role svg,.identity-body p svg { width:17px; height:17px }
+.identity-body .secondary,.identity-body .primary { width:100%; height:46px; font-size:15px; border-radius:14px }
+.identity-body .primary { margin-top:12px }
+.settings { display:grid; gap:18px; grid-template-columns:minmax(0,1fr) }
+.settings .notice { margin:0 }
+.settings-panel { padding:22px 24px 6px }
+.settings-panel h2 { font-size:19px; margin-bottom:6px }
+.setting { display:grid; grid-template-columns:40px minmax(0,1fr) 24px; width:100%; align-items:center; gap:14px; text-align:left; padding:16px 0; font-weight:700 }
+.setting + .setting { border-top:1px solid var(--edge) }
+.setting-icon { display:grid; place-items:center; background:#223351; color:#81b5ff; height:40px; border-radius:13px; font-size:15px; font-weight:850 }
+.setting small { display:block; font-weight:500; color:var(--muted); margin-top:4px; font-size:14px; user-select:text }
+.setting>svg,.setting>button { color:var(--muted) }
+.setting>button:hover,.setting:hover>svg { color:var(--blue) }
+.signout { justify-self:start; padding:8px 4px; color:#ff879b }
+.personal dialog .input input { background:none; border:0; padding:0; margin:0; width:100% }
+.personal dialog .input { padding:0 12px }
+.personal dialog .editor input[hidden] { display:none }
+.personal dialog .person>div { min-width:0 }
+.personal dialog .actions { color:#92bbff }
+@media(max-width:730px) {
+  .personal { max-width:520px; padding-top:20px }
+  .personal h1 { font-size:23px; margin-bottom:16px }
+  .personal-grid { grid-template-columns:minmax(0,1fr); gap:16px }
+  .profile-art { height:104px }
+  .identity-body { padding:0 16px 18px; gap:9px }
+  .portrait { width:94px; height:94px; margin-top:-47px }
+  .settings-panel { padding:18px 16px 4px }
+  .setting { font-size:14px; gap:10px }
+  .setting small { font-size:13px }
+  .settings { gap:14px }
+}

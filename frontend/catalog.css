@@ -1,0 +1,86 @@
+.to-catalog { justify-self:start; color:var(--blue) }
+.to-catalog svg { transform:rotate(180deg) }
+.market { min-height:100svh; padding-bottom:64px; overflow-wrap:anywhere }
+.wrap { width:min(1136px,93%); margin:auto }
+.market header { position:sticky; top:0; z-index:5; background:#15171df5; backdrop-filter:blur(18px); border-bottom:1px solid var(--edge) }
+.mast,.line,.tools,.category,.lookup,.dock { display:flex; align-items:center; gap:14px }
+.mast { min-height:80px; gap:24px }
+.line { justify-content:space-between }
+.logo { font-size:23px; letter-spacing:-1px; font-weight:850 }
+.logo svg { background:#257aff; color:white; width:38px; height:38px; padding:6px; border-radius:13px; transform:rotate(-9deg) }
+.lookup { flex:1; min-width:0; border-radius:14px; padding:0 15px; background:var(--surface); gap:10px; color:var(--muted) }
+.lookup input { width:100%; height:44px; outline:none; color:white; font-weight:550 }
+.lookup:focus-within { outline:2px solid var(--blue) }
+.dock { gap:22px }
+.dock button { flex-direction:column; font-size:12px; gap:5px; font-weight:650; color:var(--muted) }
+.dock svg,.config svg { width:23px; height:23px }
+.dock button:hover,.dock .sell,.dock [aria-current=true] { color:var(--blue) }
+.config { color:var(--muted) }
+.secondary,.tools button { border-radius:12px; padding:0 16px; height:40px; background:var(--surface); color:var(--blue); font-size:14px }
+.secondary:hover,.tools button:hover { background:#313743 }
+.shelf { padding-top:28px }
+.market h2,.board h1 { font-size:clamp(21px,2vw,26px); margin:0; line-height:1.23; letter-spacing:-.035em }
+.heading { margin-bottom:20px }
+.tools { font-size:13px; gap:10px; flex:none }
+.tools button { padding:6px; height:32px; border-radius:50% }
+.tools button:disabled { cursor:default; opacity:.35 }
+.games { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px }
+.games a { display:flex; gap:8px; align-items:center; text-align:center; color:inherit; text-decoration:none; justify-content:start; flex-direction:column; font-size:13px; line-height:1.25; font-weight:650 }
+.games span { width:100%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.cover,.game-banner { display:grid; place-items:center; background:linear-gradient(140deg,#345aa3,#804ce0); overflow:hidden; border-radius:18px }
+.cover { width:100%; aspect-ratio:1; transition:transform .2s }
+.games a:hover .cover { transform:translateY(-3px) }
+.cover img,.game-banner img { width:100%; height:100%; object-fit:cover; min-height:0 }
+.game-banner { border-radius:14px; aspect-ratio:2.5 }
+.placeholder { width:54%; height:54%; color:#ffffffbd }
+.promos { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:28px }
+.promos button { isolation:isolate; min-height:166px; background:radial-gradient(ellipse at 85% 95%,#c07fff,transparent 65%),linear-gradient(120deg,#4821c9,#8745fc); color:white; position:relative; overflow:hidden; align-items:start; flex-direction:column; gap:16px; text-align:left; padding:24px 6%; border-radius:22px }
+.promos button + button { background:radial-gradient(ellipse at 80% 85%,#43cdff,transparent 58%),linear-gradient(125deg,#1537ae,#177afa) }
+.promos button:before { content:""; width:55%; aspect-ratio:1; border-radius:50%; box-shadow:0 0 0 23px #ffffff12,0 0 0 46px #ffffff10,0 0 0 69px #ffffff0a; position:absolute; left:58%; top:0; z-index:-2 }
+.promos strong { font-weight:850; font-size:clamp(22px,2.3vw,30px); letter-spacing:-.04em; line-height:1.08 }
+.promos span { display:flex; align-items:center; font-size:13px; gap:5px }
+.promos button>svg { position:absolute; right:2%; width:43%; height:100%; z-index:-1; filter:drop-shadow(2px 10px 12px #1d075448); transition:transform .25s }
+.promos button:hover>svg { transform:scale(1.07) rotate(4deg) }
+.empty { display:grid; justify-items:center; text-align:center; gap:14px; padding:40px 12px; border-radius:20px; background:var(--panel); color:var(--muted) }
+.empty svg { width:38px; height:38px; color:var(--blue) }
+.empty button { color:var(--blue) }
+.market dialog { padding:26px; border:1px solid var(--edge); border-radius:22px; color:inherit; background:var(--panel); width:min(490px,94%); max-height:90svh; overflow:auto }
+.market dialog::backdrop { background:#000a; backdrop-filter:blur(5px) }
+.market dialog h2 { font-size:22px }
+.market dialog > .line { margin-bottom:22px }
+.market dialog > .line button { padding:7px; background:var(--surface); border-radius:50%; flex:none }
+.market form { width:100%; display:grid; gap:16px }
+.market form input { display:block; width:100%; background:var(--surface); border:1px solid var(--edge); border-radius:11px; margin-top:6px; padding:12px; font-weight:500; font-size:16px }
+.category { padding:13px 0; border-top:1px solid var(--edge) }
+.category button { margin-left:auto }
+.category button:hover svg { color:#ff7385 }
+@media(max-width:1000px) {
+  .games { grid-template-columns:repeat(8,minmax(0,1fr)) }
+  .mast,.dock { gap:14px }
+}
+@media(max-width:850px) {
+  .market { padding-bottom:calc(100px + env(safe-area-inset-bottom)) }
+  .mast { min-height:68px }
+  .dock { position:fixed; left:0; right:0; bottom:0; justify-content:space-around; gap:2px; background:#191c24; border-top:1px solid var(--edge); padding:10px 2px calc(10px + env(safe-area-inset-bottom)) }
+  .market header { backdrop-filter:none }
+  .dock button { font-size:11px }
+  .games { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .promos button { min-height:138px }
+}
+@media(max-width:650px) {
+  .mast { flex-wrap:wrap; padding:12px 0; gap:12px }
+  .logo { font-size:20px }
+  .logo svg { width:31px; height:31px; padding:4px }
+  .config { margin-left:auto }
+  .lookup { order:3; flex-basis:100% }
+  .lookup input { height:40px; font-size:16px }
+  .games,.promos { display:flex; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; padding:4px 0 }
+  .games a { flex:0 0 68px; font-size:12px; scroll-snap-align:start }
+  .cover { border-radius:16px }
+  .promos { gap:10px; margin-top:15px }
+  .promos button { flex:0 0 88%; scroll-snap-align:start; padding:16px; min-height:134px; border-radius:18px }
+  .promos span { font-size:11px }
+  .shelf { padding-top:20px }
+  .heading { margin-bottom:12px }
+  .market dialog { padding:18px }
+}
