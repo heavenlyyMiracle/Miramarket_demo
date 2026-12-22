@@ -95,7 +95,7 @@ function Editor({ item, submit }) {
         defaultValue={item?.description} onChange={e => count(e.target.value.trim().length)} />
     </label>
     <div className="numbers">
-      <label>Цена за шт., сум<input required name="price" type="number" min={5000} max={100000000} defaultValue={item?.price} /></label>
+      <label>Цена за шт., сум<input required name="price" type="number" step="0.01" min={5000} max={100000000} defaultValue={item?.price} /></label>
       <label>Количество<input required name="quantity" type="number" min={item ? 0 : 1} max={2147483647} defaultValue={item?.quantity ?? 1} /></label>
     </div>
     {!item && <label>Фотографии · до 10 PNG или JPEG
