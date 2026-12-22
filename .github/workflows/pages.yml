@@ -1,0 +1,50 @@
+name: MiraMarket Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['frontend/**', '.github/workflows/pages.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build for the project URL
+        run: |
+          base="/Miramarket_demo/"
+          sed -i 's|location.pathname|location.pathname.slice(import.meta.env.BASE_URL.length - 1)|g' catalogRoute.js productRoute.js
+          sed -i 's|return prefix +|return import.meta.env.BASE_URL.slice(0, -1) + prefix +|' gameRoute.js
+          sed -i 's|return "/users/"|return import.meta.env.BASE_URL + "users/"|' catalogRoute.js
+          sed -i 's|return "/products/"|return import.meta.env.BASE_URL + "products/"|' productRoute.js
+          sed -i 's|"/me"|import.meta.env.BASE_URL + "me"|g; s|null, "", "/"|null, "", import.meta.env.BASE_URL|g; s|next.categorySlug) : "/"|next.categorySlug) : import.meta.env.BASE_URL|' Catalog.jsx main.jsx productRoute.js
+          npm run build -- --base "$base"
+          cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+  publish:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
