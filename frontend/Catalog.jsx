@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { CirclePlus, UserPlus, LayoutGrid, ShieldCheck, ChevronLeft, ChevronRight, Gamepad2, Layers, Plus, Search, Settings2, Trash2, User } from "lucide-react";
+import { CirclePlus, LayoutGrid, ShieldCheck, ChevronLeft, ChevronRight, Gamepad2, Layers, Plus, Search, Settings2, Trash2, User } from "lucide-react";
 import { admin, catalog } from "./api";
 import Listings, { ProductPage } from "./Listings";
 import { follow, gameUrl, sellerUrl } from "./catalogRoute";
@@ -129,7 +129,7 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
   </Modal>;
 }
 
-export default function Catalog({ user, openAccount, renderProfile, destination, navigate }) {
+export default function Catalog({ children, user, openAccount, renderProfile, destination, navigate }) {
   const route = useProductRoute();
   const canEdit = user?.role === "ROLE_ADMIN";
   const [modal, open] = useState(null);
@@ -145,7 +145,11 @@ export default function Catalog({ user, openAccount, renderProfile, destination,
     return () => window.removeEventListener("popstate", sync);
   }, [user, openAccount]);
   useEffect(() => {
-    if (me && !user) openAccount("login", "Войдите, чтобы открыть профиль.");
+    if (me && !user) {
+      history.replaceState(null, "", "/");
+      setMe(false);
+      openAccount("login", "Войдите, чтобы открыть профиль.");
+    }
   }, [me, user, openAccount]);
   function showProfile() {
     if (!user) return openAccount("login");
@@ -219,7 +223,6 @@ export default function Catalog({ user, openAccount, renderProfile, destination,
         {user && <button aria-current={!me && destination?.mode === "mine"} onClick={() => visit({mode:"mine"})}><Layers />Мои объявления</button>}
         <button className="sell" aria-current={selling} onClick={startSale}><CirclePlus />Продать</button>
         {canEdit && <button aria-current={!me && destination?.mode === "admin"} onClick={() => visit({mode:"admin"})}><ShieldCheck />Модерация</button>}
-        {!user && <button onClick={() => openAccount("register")}><UserPlus />Регистрация</button>}
         <button aria-current={me} onClick={showProfile}><User />{user ? "Профиль" : "Войти"}</button>
       </div>
       {canEdit && <button className="config" aria-label="Управление" onClick={() => open({})}><Settings2 /></button>}
@@ -268,6 +271,7 @@ export default function Catalog({ user, openAccount, renderProfile, destination,
       startSale={startSale} openProduct={route.open} embedded={home} user={user} navigate={visit} openAccount={openAccount} manage={game => open({ game })}
       revision={revision} />}
     </div>
+    {children}
     {selling && <SaleDialog close={() => sell(false)} expired={() => openAccount("expired")}
       published={text => {
         sell(false);

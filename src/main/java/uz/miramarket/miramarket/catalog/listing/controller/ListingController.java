@@ -72,7 +72,7 @@ public class ListingController {
         );
     }
 
-    @PatchMapping("/{id}")
+    @PutMapping("/{id}")
     public ResponseEntity<ListingResponse> update(
             @PathVariable Long id,
             @Valid @RequestBody ListingUpdateRequest request,

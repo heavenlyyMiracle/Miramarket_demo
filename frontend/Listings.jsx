@@ -58,25 +58,36 @@ function Editor({ item, submit }) {
   const [length, count] = useState(item?.description.length || 0);
   const invalid = files.length > 10 || files.some(f => !f.size || f.size > 5 * 1024 ** 2)
     || files.reduce((sum, f) => sum + f.size, 0) >= 6 * 1024 ** 2;
-  function save(e) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const values = {
+  const [changed, setChanged] = useState(false);
+
+  function readValues(data) {
+    return {
       title: data.get("title").trim(), description: data.get("description").trim(),
       price: Number(data.get("price")), quantity: Number(data.get("quantity")),
     };
+  }
+
+  function onChange(e) {
+    warn("");
+    if (!item) return;
+    const values = readValues(new FormData(e.currentTarget));
+    setChanged(values.title !== item.title.trim() || values.description !== item.description.trim()
+      || values.price !== item.price || values.quantity !== item.quantity);
+  }
+
+  function save(e) {
+    e.preventDefault();
+    if (item && !changed) return;
+    const data = new FormData(e.currentTarget);
+    const values = readValues(data);
     if (values.title.length < 3) return warn("Введите хотя бы три символа в названии.");
-    if (item) {
-      const patch = Object.fromEntries(Object.entries(values).filter(([key, value]) => (typeof value === "string" ? item[key].trim() : item[key]) !== value));
-      if (!Object.keys(patch).length) return warn("Сначала измените данные объявления.");
-      return submit("edit", patch);
-    }
+    if (item) return submit("edit", values);
     data.delete("images");
     files.forEach(file => data.append("images", file));
     for (const [key, value] of Object.entries(values)) data.set(key, value);
     submit("create", data);
   }
-  return <form onSubmit={save} onChange={() => warn("")}>
+  return <form onSubmit={save} onChange={onChange}>
     <label>Название<input required name="title" minLength={3} maxLength={150} defaultValue={item?.title} /></label>
     <label>Описание · {length} / 5000
       <textarea required name="description" minLength={100} maxLength={5000} rows={5}
@@ -100,7 +111,9 @@ function Editor({ item, submit }) {
     {warning && <p role="alert">{warning}</p>}
     {invalid && <p role="alert">Проверьте количество и размер файлов.</p>}
     <p>После сохранения объявление отправится на модерацию.</p>
-    <button className="primary" disabled={invalid || length < 100}>Отправить на модерацию</button>
+    <button className="primary" disabled={invalid || length < 100 || (item && !changed)}>
+      {item ? "Сохранить" : "Отправить на модерацию"}
+    </button>
   </form>;
 }
 
@@ -115,7 +128,7 @@ export function ListingDialog({ item, view = "create", close, changed, expired, 
     warn("");
     try {
       if (action === "create") await listings("/" + game.slug + "/" + category.slug, "POST", body);
-      else if (action === "edit") await listings("/" + item.id, "PATCH", body);
+      else if (action === "edit") await listings("/" + item.id, "PUT", body);
       else if (action === "delete") await listings("/" + item.id, "DELETE");
       else await admin("listings/" + item.id + "/" + action, {});
       changed(action, notices[action]);

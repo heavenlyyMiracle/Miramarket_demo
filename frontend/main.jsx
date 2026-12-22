@@ -10,7 +10,6 @@ import {
   LockKeyhole,
   Mail,
   User,
-  ChevronRight,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import "./style.css";
@@ -20,8 +19,8 @@ import { catalogDestination } from "./catalogRoute";
 import Profile from "./Profile";
 import { Modal } from "./MarketUI";
 import "./night.css";
-import Landscape from "./Landscape";
-import { account, login, clear, hasSession } from "./api";
+import { account } from "./api";
+import { login, register, logout, clear, hasSession } from "./auth";
 const titles = {
   login: "С возвращением",
   register: "Создать аккаунт",
@@ -244,7 +243,8 @@ function App() {
     window.addEventListener("popstate", syncCatalog);
     return () => window.removeEventListener("popstate", syncCatalog);
   }, []);
-  const [screen, browse] = useState("catalog");
+  const [authOpen, setAuthOpen] = useState(false);
+  const [catalogKey, resetCatalog] = useState(0);
   const [page, set] = useState("login"),
     [user, profile] = useState(null),
     [msg, note] = useState(""),
@@ -276,8 +276,9 @@ function App() {
   function reset(message) {
     clear();
     history.replaceState(null, "", "/");
-    browse("account");
+    setAuthOpen(true);
     navigate(null);
+    resetCatalog(key => key + 1);
     profile(null);
     go("login", message);
   }
@@ -286,21 +287,21 @@ function App() {
     wait(true);
     note("");
     try {
-      if (action === "login" || action === "register") {
-        await login(action, data);
-        registered = action === "register";
+      if (action === "login") {
+        await login(data);
+      } else if (action === "register") {
+        await register(data);
+        registered = true;
       } else {
-        await account(action, data);
+        if (action === "logout") await logout();
+        else await account(action, data);
         if (action === "change-password")
           return reset("Пароль изменён. Войдите заново.");
         if (action.startsWith("logout")) return reset("Вы вышли из аккаунта.");
       }
       profile(await account("profile"));
       if (action === "register" || action === "login") {
-        history.replaceState(null, "", "/");
-        navigate(null);
-        browse("catalog");
-        window.scrollTo(0, 0);
+        setAuthOpen(false);
       }
       go(
         "profile",
@@ -375,8 +376,8 @@ function App() {
       </form>
     </Modal>;
   }
-  if (screen !== "account") return (
-    <Catalog destination={destination} navigate={navigate} user={user}
+  return (
+    <Catalog key={catalogKey} destination={destination} navigate={navigate} user={user}
       renderProfile={actions => <Profile {...actions} user={user} go={go} run={run} busy={busy}
         message={page === "profile" ? msg : ""}>{settings()}</Profile>}
       openAccount={(mode, message) => {
@@ -384,42 +385,21 @@ function App() {
         else if (mode === "profile") go("profile");
         else {
           go(mode, message);
-          browse("account");
+          setAuthOpen(true);
         }
-      }} />
-  );
-  return (
-    <main>
-      <aside>
-        <Landscape />
-        <strong>
-          <Gamepad2 />
-          MiraMarket
-        </strong>
-        <section>
-          <small>ИГРОВОЙ МАРКЕТПЛЕЙС</small>
-          <h2>
-            Твой игровой
-            <br />
-            профиль.
-          </h2>
-        </section>
-      </aside>
-      <article>
-        <form
+      }}>
+      {authOpen && <Modal title={titles[page]} busy={busy} close={() => setAuthOpen(false)}>
+        <form className="auth-form"
           key={page}
           onSubmit={(e) => {
             e.preventDefault();
             if (e.currentTarget.querySelector("[data-checking]")) return;
-            if (!busy && page !== "profile")
+            if (!busy)
               run(page, Object.fromEntries(new FormData(e.currentTarget)));
           }}
         >
           <fieldset disabled={busy}>
-            <button type="button" className="to-catalog" onClick={() => { history.replaceState(null, "", "/"); navigate(null); browse("catalog"); }}>
-              <ChevronRight /> Каталог игр
-            </button>
-            <nav>
+            <nav aria-label="Вход и регистрация">
                 {["login", "register"].map((p, i) => (
                   <button
                     type="button"
@@ -431,8 +411,6 @@ function App() {
                   </button>
                 ))}
             </nav>
-            <h1>{titles[page]}</h1>
-            <p>{page === "login" ? "Введите логин и пароль для входа." : "Укажите данные для входа в MiraMarket."}</p>
             {fields[page]?.map(name => <Field key={name} name={name} mode={page} />)}
             {page === "register" && <AvatarEditor />}
             <button className="primary">
@@ -442,8 +420,8 @@ function App() {
             {msg && <p role="status">{msg}</p>}
           </fieldset>
         </form>
-      </article>
-    </main>
+      </Modal>}
+    </Catalog>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

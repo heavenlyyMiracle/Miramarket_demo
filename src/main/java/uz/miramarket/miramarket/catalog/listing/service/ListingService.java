@@ -135,10 +135,17 @@ public class ListingService {
             throw new ListingForbiddenException("LISTING_FORBIDDEN");
         }
 
-        if (request.title() != null) listing.setTitle(request.title());
-        if (request.description() != null) listing.setDescription(request.description());
-        if (request.price() != null) listing.setPrice(request.price());
-        if (request.quantity() != null) listing.setQuantity(request.quantity());
+        if (listing.getTitle().strip().equals(request.title())
+                && listing.getDescription().strip().equals(request.description())
+                && listing.getPrice().equals(request.price())
+                && listing.getQuantity() == request.quantity()) {
+            return toResponse(listing);
+        }
+
+        listing.setTitle(request.title());
+        listing.setDescription(request.description());
+        listing.setPrice(request.price());
+        listing.setQuantity(request.quantity());
 
         listing.setStatus(ListingStatus.IN_MODERATION);
 
