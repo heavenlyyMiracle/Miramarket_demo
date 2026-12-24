@@ -8,6 +8,8 @@ import uz.miramarket.auth.exception.UsernameOrEmailTakenException;
 import uz.miramarket.catalog.exception.SlugAlreadyTakenException;
 import uz.miramarket.listing.exception.ListingForbiddenException;
 import uz.miramarket.listing.exception.ListingModerationException;
+import uz.miramarket.payment.exception.IdempotencyConflictException;
+import uz.miramarket.payment.exception.PaymentConflictException;
 import uz.miramarket.user.exception.AvatarException;
 import uz.miramarket.user.exception.AvatarNotFoundException;
 import uz.miramarket.user.exception.EmailChangeException;
@@ -111,5 +113,14 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.NOT_FOUND)
                 .body(e.getMessage());
     }
+
+    @ExceptionHandler({IdempotencyConflictException.class, PaymentConflictException.class })
+    public ResponseEntity<ErrorResponseDTO> handleIdempotencyConflictException(IdempotencyConflictException e,  HttpServletRequest request) {
+
+        ErrorResponseDTO dto = new ErrorResponseDTO(409, e.getMessage(), request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);
+    }
+
+
 
 }

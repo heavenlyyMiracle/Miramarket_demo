@@ -21,6 +21,17 @@ public class WalletService {
 
     private final WalletRepository walletRepository;
 
+
+    @Transactional(readOnly = true)
+    public Wallet getByUsername(String username) {
+
+        Optional<Wallet> walletByUsername = walletRepository.findWalletByUsername(username);
+
+        return walletByUsername.orElseThrow(() -> new WalletNotFoundException("Wallet with username " + username + " not found"));
+    }
+
+
+
     public void createWallet(User owner) {
 
         Wallet wallet = Wallet.builder()
@@ -75,7 +86,7 @@ public class WalletService {
 
 
     private WalletResponse toResponse(Wallet wallet) {
-        return new WalletResponse(wallet.getBalance(), wallet.getFrozenBalance());
+        return new WalletResponse(wallet.getBalance(), BigDecimal.ZERO);
     }
 
 

@@ -56,6 +56,8 @@ public class SecurityConfig {
                                     "/api/avatars/**",
                                     "/images/default-avatar.png"
                             ).permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/webhooks/stripe")
+                            .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/games/**").permitAll()
                             .requestMatchers( "/api/auth/**", "/error").permitAll()
                             .requestMatchers("/api/admin/**").hasRole("ADMIN")

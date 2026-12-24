@@ -26,11 +26,8 @@ public class Wallet {
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal balance = BigDecimal.ZERO;
 
-    @Builder.Default
-    @Column(nullable = false, precision = 19, scale = 2)
-    private BigDecimal frozenBalance = BigDecimal.ZERO;
-
-    @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
     private User owner;
 
     @CreationTimestamp
