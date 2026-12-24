@@ -9,6 +9,7 @@ import uz.miramarket.payment.api.PaymentResponse;
 import uz.miramarket.payment.domain.Payment;
 import uz.miramarket.payment.domain.PaymentProviderType;
 import uz.miramarket.payment.domain.PaymentStatus;
+import uz.miramarket.payment.enums.Currency;
 import uz.miramarket.payment.exception.IdempotencyConflictException;
 import uz.miramarket.payment.exception.PaymentConflictException;
 import uz.miramarket.payment.interfaces.PaymentProvider;
@@ -54,12 +55,12 @@ public class PaymentService {
                     wallet,
                     depositRequest.amount(),
                     depositRequest.provider(),
-                    depositRequest.currency().name(),
+                    Currency.UZS.name(),
                     idempotencyKey);
 
         }catch (DataIntegrityViolationException e) {
 
-            if (isIdempotencyConflict(e)) {
+            if (!isIdempotencyConflict(e)) {
                 throw e;
             }
 
@@ -90,7 +91,7 @@ public class PaymentService {
             DepositRequest depositRequest
     ) {
         if (payment.getAmount().compareTo(depositRequest.amount()) != 0
-                || !payment.getCurrency().equalsIgnoreCase(depositRequest.currency().name())
+                || !payment.getCurrency().equalsIgnoreCase(Currency.UZS.name())
                 || payment.getProvider() != depositRequest.provider()) {
 
             throw new IdempotencyConflictException(

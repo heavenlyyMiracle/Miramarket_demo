@@ -53,13 +53,19 @@ public class WalletService {
 
 
     @Transactional
-    public void deposit(String userId, BigDecimal amount) {
-        Optional<Wallet> optionalWallet = walletRepository.findWalletByUserId(userId);
+    public void deposit(Long walletId, BigDecimal amount) {
 
-        Wallet wallet = optionalWallet.orElseThrow(() -> new WalletNotFoundException("Wallet not found"));
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Invalid amount");
+        }
 
-        wallet.setBalance(wallet.getBalance().add(amount));
+        int updated = walletRepository.incrementBalance(
+                walletId, amount
+        );
 
+        if (updated == 0) {
+            throw new WalletNotFoundException("Wallet not found");
+        }
     }
 
 

@@ -115,7 +115,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({IdempotencyConflictException.class, PaymentConflictException.class })
-    public ResponseEntity<ErrorResponseDTO> handleIdempotencyConflictException(IdempotencyConflictException e,  HttpServletRequest request) {
+    public ResponseEntity<ErrorResponseDTO> handleIdempotencyConflictException(RuntimeException e,  HttpServletRequest request) {
 
         ErrorResponseDTO dto = new ErrorResponseDTO(409, e.getMessage(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);

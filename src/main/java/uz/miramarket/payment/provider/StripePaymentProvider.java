@@ -14,6 +14,8 @@ import org.springframework.beans.factory.annotation.Value;
 import com.stripe.model.checkout.Session;
 import com.stripe.exception.StripeException;
 
+import java.util.Locale;
+
 @Component
 @RequiredArgsConstructor
 public class StripePaymentProvider implements PaymentProvider {
@@ -71,7 +73,7 @@ public class StripePaymentProvider implements PaymentProvider {
                 .setQuantity(1L)
                 .setPriceData(
                         SessionCreateParams.LineItem.PriceData.builder()
-                                .setCurrency(request.currency())
+                                .setCurrency(request.currency().toLowerCase(Locale.ROOT))
                                 .setUnitAmount(
                                         request.amount()
                                                 .movePointRight(2)
