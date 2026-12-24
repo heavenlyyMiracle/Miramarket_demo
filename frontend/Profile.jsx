@@ -1,7 +1,45 @@
+import Deposit from "./Deposit";
 import React, { useEffect, useState } from "react";
-import { CalendarDays, Camera, Check, ChevronRight, Copy, Layers, LockKeyhole, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
+import { account } from "./api";
+import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, Layers, LockKeyhole, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
 import Landscape from "./Landscape";
 import "./profile.css";
+
+function formatSum(value) {
+  return Number.isFinite(value)
+    ? value.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " сум"
+    : "—";
+}
+
+function Balance() {
+  const [wallet, setWallet] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!loading) return;
+    let active = true;
+    account("balance").then(data => {
+      if (active) setWallet(Number.isFinite(data?.balance) ? data : null);
+    }).catch(() => {
+      if (active) setWallet(null);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [loading]);
+
+  return <div className="line wallet-balance">
+    <span role="status">{loading ? "Загружаем баланс…" : wallet === null
+      ? "Не удалось загрузить баланс"
+      : <>
+        Доступно
+        <strong>{formatSum(wallet.balance)}</strong>
+        Заморожено · {formatSum(wallet.frozenBalance)}
+      </>}</span>
+    <button type="button" disabled={loading} aria-label="Обновить баланс"
+      title="Обновить баланс" onClick={() => setLoading(true)}><RefreshCw /></button>
+  </div>;
+}
 
 function Setting({ icon: Icon, title, detail, onClick }) {
   return <button type="button" className="setting" onClick={onClick}>
@@ -14,6 +52,7 @@ function Setting({ icon: Icon, title, detail, onClick }) {
 export default function Profile({ user, go, run, busy, message, sell, mine, manage, moderate, children }) {
   const [failed, fail] = useState(false);
   const [copied, feedback] = useState("");
+  const [deposit, setDeposit] = useState(false);
   const joined = new Date(user.createdAt);
   const admin = user.role === "ROLE_ADMIN";
   useEffect(() => { fail(false); }, [user.avatar]);
@@ -33,6 +72,7 @@ export default function Profile({ user, go, run, busy, message, sell, mine, mana
 
   return <div className="wrap personal">
     <h1>Мой профиль</h1>
+    {deposit && <Deposit close={() => setDeposit(false)} />}
     <fieldset className="personal-grid" disabled={busy}>
       <div className="identity">
         <div className="profile-art"><Landscape /></div>
@@ -49,6 +89,11 @@ export default function Profile({ user, go, run, busy, message, sell, mine, mana
         </div>
       </div>
       <div className="settings">
+        <div className="settings-panel">
+          <h2>Кошелёк</h2>
+          <Balance key={user.id} />
+          <Setting icon={Wallet} title="Пополнить баланс" detail="Банковской картой через Stripe" onClick={() => setDeposit(true)} />
+        </div>
         {message && <div className="line notice" role="status">{message}</div>}
         <div className="settings-panel">
           <h2>Аккаунт</h2>

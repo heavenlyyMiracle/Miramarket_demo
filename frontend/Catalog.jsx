@@ -131,6 +131,10 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
 
 export default function Catalog({ children, user, openAccount, renderProfile, destination, navigate }) {
   const route = useProductRoute();
+  const [paymentReturn, setPaymentReturn] = useState(() => ({
+    "/payment/success": "Ожидаем подтверждения от Stripe. После подтверждения деньги поступят на баланс.",
+    "/payment/cancel": "Вы отменили оплату. Повторить пополнение можно в профиле.",
+  })[location.pathname]);
   const canEdit = user?.role === "ROLE_ADMIN";
   const [modal, open] = useState(null);
   const [me, setMe] = useState(() => location.pathname === "/me");
@@ -208,6 +212,10 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
   }
   const board = me || missingGame ? null : !home ? destination : !filtering && games?.length ? { game: games[0] } : null;
   return <div className="market">
+    {paymentReturn && <Modal title="Пополнение баланса" close={() => {
+      history.replaceState(null, "", "/");
+      setPaymentReturn(null);
+    }}><p role="status">{paymentReturn}</p></Modal>}
     <header><div className="wrap mast">
       <button className="logo" onClick={() => { visit(null); refresh(); }}><Gamepad2 />MiraMarket</button>
       <label className="lookup"><Search />

@@ -69,13 +69,6 @@ public class WalletService {
     }
 
 
-    @Transactional
-    public void withdraw(String userId, BigDecimal amount) {
-        Optional<Wallet> optionalWallet = walletRepository.findWalletByUserId(userId);
-        Wallet wallet = optionalWallet.orElseThrow(() -> new WalletNotFoundException("Wallet not found"));
-        wallet.setBalance(wallet.getBalance().subtract(amount));
-    }
-
 
     @Retryable(
             includes = OptimisticLockingFailureException.class,

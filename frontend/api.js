@@ -5,6 +5,7 @@ export function account(action, data) {
   const security = "/user/security/";
   const paths = {
     profile: "/user/me",
+    balance: "/wallet/balance",
     upload: "/avatars/upload-avatar",
     remove: "/avatars/avatar",
   };

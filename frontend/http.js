@@ -1,8 +1,9 @@
-export async function send(path, body, access, method, image) {
+export async function send(path, body, access, method, image, headers) {
   const multipart = body instanceof FormData;
   const response = await fetch("/api" + path, {
     method: method || (body ? "POST" : "GET"),
     headers: {
+      ...headers,
       ...(body && !multipart && { "Content-Type": "application/json" }),
       ...(access && { Authorization: "Bearer " + access }),
     },

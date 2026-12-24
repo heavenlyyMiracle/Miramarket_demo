@@ -62,11 +62,11 @@ async function refreshSession(current) {
   }
 }
 
-export async function authorized(path, data, method, image) {
+export async function authorized(path, data, method, image, headers) {
   const current = tokens;
   if (!current) throw new Error("expired");
   try {
-    return await send(path, data, current.accessToken, method, image);
+    return await send(path, data, current.accessToken, method, image, headers);
   } catch (e) {
     if (e.status !== 401) throw e;
     if (tokens === current) {
@@ -74,6 +74,6 @@ export async function authorized(path, data, method, image) {
       await refreshing;
     }
     if (!tokens) throw new Error("expired");
-    return send(path, data, tokens.accessToken, method, image);
+    return send(path, data, tokens.accessToken, method, image, headers);
   }
 }

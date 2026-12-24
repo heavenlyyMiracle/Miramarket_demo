@@ -57,7 +57,6 @@ public class PaymentCompletionService {
         if (updated == 0) {
             return;
         }
-
         walletService.deposit(walletId, payment.getAmount());
     }
 }
