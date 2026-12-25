@@ -1,17 +1,21 @@
 package uz.miramarket.user.repository;
 
-import uz.miramarket.user.domain.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import uz.miramarket.user.domain.User;
 
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, String> {
     Optional<User> findByUsername(String username);
 
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findForUpdateByUsername(String username);
 
-    Optional<User> findByEmail(String email);
+    boolean existsByUsernameOrEmailIgnoreCase(String username, String email);
 
-    boolean existsByUsernameOrEmail(String username, String email);
+    Optional<User> findByGoogleId(String googleId);
+
+    boolean existsByEmailIgnoreCase(String email);
 }

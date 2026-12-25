@@ -12,9 +12,7 @@ import uz.miramarket.payment.exception.IdempotencyConflictException;
 import uz.miramarket.payment.exception.PaymentConflictException;
 import uz.miramarket.user.exception.AvatarException;
 import uz.miramarket.user.exception.AvatarNotFoundException;
-import uz.miramarket.user.exception.EmailChangeException;
 import uz.miramarket.user.exception.InvalidAvatarException;
-import uz.miramarket.user.exception.PasswordChangeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -63,12 +61,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponseDTO> handleInvalidTokenException(
             InvalidTokenException ex, HttpServletRequest request) {
         return error(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
-    }
-
-    @ExceptionHandler({EmailChangeException.class, PasswordChangeException.class})
-    public ResponseEntity<ErrorResponseDTO> handleAccountChange(
-            RuntimeException ex, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
     @ExceptionHandler({UsernameOrEmailTakenException.class, SlugAlreadyTakenException.class})
@@ -120,7 +112,4 @@ public class GlobalExceptionHandler {
         ErrorResponseDTO dto = new ErrorResponseDTO(409, e.getMessage(), request.getRequestURI());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);
     }
-
-
-
 }

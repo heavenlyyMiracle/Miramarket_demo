@@ -3,7 +3,6 @@ package uz.miramarket.user.domain;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-import uz.miramarket.wallet.domain.Wallet;
 
 import java.time.Instant;
 
@@ -26,8 +25,8 @@ public class User {
     @Column(unique = true, nullable = false)
     private String email;
 
-    @Column(nullable = false)
-    private String passwordHash;
+    @Column(unique = true)
+    private String googleId;
 
     @CreationTimestamp
     private Instant createdAt;

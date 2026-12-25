@@ -20,8 +20,17 @@ import Profile from "./Profile";
 import { Modal } from "./MarketUI";
 import "./night.css";
 import { account } from "./api";
-import { login, register, logout, clear, hasSession } from "./auth";
+import { googleAuth, login, register, logout, clear, hasSession } from "./auth";
+const googlePage = {
+  "/oauth2/callback": "callback",
+  "/complete-registration": "complete-registration",
+  "/link-account": "link",
+}[location.pathname];
+if (googlePage) history.replaceState(null, "", "/");
+
 const titles = {
+  "complete-registration": "Завершите регистрацию",
+  link: "Привязать Google",
   login: "С возвращением",
   register: "Создать аккаунт",
   avatar: "Фото профиля",
@@ -30,6 +39,8 @@ const titles = {
   "logout-all-devices": "Выйти на всех устройствах?",
 };
 const fields = {
+  "complete-registration": ["username"],
+  link: ["password"],
   login: ["username", "password"],
   register: ["username", "email", "password"],
   "change-email": ["newEmail", "password"],
@@ -243,14 +254,21 @@ function App() {
     window.addEventListener("popstate", syncCatalog);
     return () => window.removeEventListener("popstate", syncCatalog);
   }, []);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(!!googlePage && googlePage !== "callback");
   const [catalogKey, resetCatalog] = useState(0);
-  const [page, set] = useState("login"),
+  const [page, set] = useState(googlePage || "login"),
     [user, profile] = useState(null),
     [msg, note] = useState(""),
     [busy, wait] = useState(false);
-  const [session, setSession] = useState(() => hasSession() ? "checking" : "ready");
+  const [session, setSession] = useState(() => googlePage === "callback" ? "google" : googlePage ? "ready" : hasSession() ? "checking" : "ready");
   useEffect(() => {
+    if (session === "google") {
+      googleAuth("login").then(() => setSession("checking")).catch(() => {
+        reset("Вход не завершён. Войдите через Google ещё раз.");
+        setSession("ready");
+      });
+      return;
+    }
     if (session !== "checking") return;
     let live = true;
     account("profile").then(data => {
@@ -287,6 +305,13 @@ function App() {
     wait(true);
     note("");
     try {
+      if (action === "complete-registration" || action === "link") {
+        await googleAuth(action, data);
+        setAuthOpen(false);
+        go("profile");
+        setSession("checking");
+        return;
+      }
       if (action === "login") {
         await login(data);
       } else if (action === "register") {
@@ -313,7 +338,13 @@ function App() {
       );
       return true;
     } catch (e) {
-      if (registered)
+      if (action === "link")
+        reset(e.status === 401
+          ? "Проверьте пароль MiraMarket и начните вход через Google заново."
+          : "Не удалось привязать аккаунт. Повторите вход через Google.");
+      else if (action === "complete-registration" && e.status !== 409 && e.status !== 413)
+        reset("Не удалось завершить регистрацию. Повторите вход через Google.");
+      else if (registered)
         reset("Аккаунт создан, но профиль не загрузился. Войдите снова.");
       else if (e.avatarFailed)
         note(action === "register"
@@ -346,13 +377,14 @@ function App() {
   if (session !== "ready") return (
     <div className="session-check">
       <Gamepad2 />
-      {session === "checking" ? <p role="status">Восстанавливаем сессию…</p> : <>
+      {session !== "unavailable" ? <p role="status">Восстанавливаем сессию…</p> : <>
         <p role="alert">Не удалось загрузить профиль. Проверьте подключение к серверу.</p>
         <button className="secondary" onClick={() => setSession("checking")}>Повторить</button>
         <button onClick={() => { clear(); setSession("ready"); }}>Выйти из аккаунта</button>
       </>}
     </div>
   );
+  const googleForm = page === "link" || page === "complete-registration";
   function settings() {
     if (!["avatar", "change-email", "change-password", "logout-all-devices"].includes(page)) return null;
     const close = () => go("profile");
@@ -388,7 +420,10 @@ function App() {
           setAuthOpen(true);
         }
       }}>
-      {authOpen && <Modal title={titles[page]} busy={busy} close={() => setAuthOpen(false)}>
+      {authOpen && <Modal title={titles[page]} busy={busy} close={() => {
+        setAuthOpen(false);
+        if (googleForm && hasSession()) setSession("checking");
+      }}>
         <form className="auth-form"
           key={page}
           onSubmit={(e) => {
@@ -399,6 +434,9 @@ function App() {
           }}
         >
           <fieldset disabled={busy}>
+            {googleForm ? <p>{page === "link"
+              ? "Эта почта уже зарегистрирована. Введите пароль MiraMarket, чтобы входить через Google."
+              : "Выберите имя для профиля MiraMarket. Фото можно добавить позже."}</p> :
             <nav aria-label="Вход и регистрация">
                 {["login", "register"].map((p, i) => (
                   <button
@@ -410,12 +448,17 @@ function App() {
                     {i ? "Регистрация" : "Вход"}
                   </button>
                 ))}
-            </nav>
+            </nav>}
             {fields[page]?.map(name => <Field key={name} name={name} mode={page} />)}
-            {page === "register" && <AvatarEditor />}
+            {(page === "register" || page === "complete-registration") && <AvatarEditor />}
             <button className="primary">
-              {busy ? "Подождите…" : page === "login" ? "Войти" : "Создать аккаунт"}
+              {busy ? "Подождите…" : page === "login" ? "Войти" : page === "link" ? "Привязать и войти" : "Создать аккаунт"}
               <ArrowRight />
+            </button>
+            <button type="button" className="secondary" onClick={() =>
+              location.assign("/oauth2/authorization/google")
+            }>
+              {googleForm ? "Выбрать другой аккаунт Google" : "Продолжить с Google"}
             </button>
             {msg && <p role="status">{msg}</p>}
           </fieldset>

@@ -1,4 +1,4 @@
-import Deposit from "./Deposit";
+import Deposit from "./Deposit.jsx";
 import React, { useEffect, useState } from "react";
 import { account } from "./api";
 import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, Layers, LockKeyhole, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";

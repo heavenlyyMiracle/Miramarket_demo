@@ -1,7 +1,5 @@
 package uz.miramarket.auth.service;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +8,7 @@ import uz.miramarket.auth.api.TokenResponse;
 import uz.miramarket.auth.domain.RefreshToken;
 import uz.miramarket.auth.exception.InvalidTokenException;
 import uz.miramarket.auth.exception.RefreshTokenReuseException;
+import uz.miramarket.auth.exception.UserBlockedException;
 import uz.miramarket.auth.repository.RefreshTokenRepository;
 import uz.miramarket.security.jwt.JwtService;
 import uz.miramarket.security.jwt.TokenData;
@@ -25,7 +24,6 @@ import java.util.HexFormat;
 @Service
 @RequiredArgsConstructor
 public class TokenService {
-
 
     private final JwtService jwtService;
     private final RefreshTokenRepository refreshTokenRepository;
@@ -43,6 +41,9 @@ public class TokenService {
     }
 
     public TokenResponse issueTokens(User user) {
+        if (user.getStatus() != Status.ACTIVE) {
+            throw new UserBlockedException("User blocked");
+        }
         String access = jwtService.generateAccessToken(user);
         String refresh = jwtService.generateRefreshToken(user);
 
@@ -86,6 +87,4 @@ public class TokenService {
     public void revokeAll(String username) {
         refreshTokenRepository.revokeAllByUsername(username);
     }
-
-
 }

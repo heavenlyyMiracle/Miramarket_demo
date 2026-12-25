@@ -2,10 +2,10 @@ package uz.miramarket.user.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import uz.miramarket.auth.exception.InvalidTokenException;
 import uz.miramarket.common.exception.ItemNotFoundException;
 import uz.miramarket.user.api.UserResponse;
 import uz.miramarket.user.domain.Status;
@@ -21,13 +21,11 @@ public class UserService {
     private final UserRepository userRepository;
     private final AvatarService avatarService;
 
-
     public User getByUsername(String username) {
         Optional<User> optional = userRepository.findByUsername(username);
 
-        return optional.orElseThrow(() -> new UsernameNotFoundException("Username not found"));
+        return optional.orElseThrow(() -> new InvalidTokenException("Username not found"));
     }
-
 
     public User getActiveSeller(String username) {
         return userRepository.findByUsername(username)
@@ -56,7 +54,7 @@ public class UserService {
     @Transactional
     public void changeAvatar(String username, MultipartFile file) {
         User user = userRepository.findForUpdateByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("Username not found"));
+                .orElseThrow(() -> new InvalidTokenException("Username not found"));
         avatarService.replace(user, file);
     }
 }
