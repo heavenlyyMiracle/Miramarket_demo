@@ -12,12 +12,12 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.CorsFilter;
 import uz.miramarket.security.handler.RestAccessDeniedHandler;
 import uz.miramarket.security.handler.RestAuthenticationEntryPoint;
 import uz.miramarket.security.jwt.JwtAuthFilter;
 import uz.miramarket.security.jwt.JwtService;
 import uz.miramarket.security.oauth2.handler.OAuth2CsrfFilter;
-import org.springframework.web.filter.CorsFilter;
 import uz.miramarket.security.oauth2.handler.OAuth2SuccessHandler;
 
 @Configuration

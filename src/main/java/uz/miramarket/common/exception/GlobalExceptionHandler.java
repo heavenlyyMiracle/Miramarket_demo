@@ -1,7 +1,16 @@
 package uz.miramarket.common.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import uz.miramarket.auth.api.AuthController;
 import uz.miramarket.auth.exception.InvalidTokenException;
 import uz.miramarket.auth.exception.UserBlockedException;
 import uz.miramarket.auth.exception.UsernameOrEmailTakenException;
@@ -13,16 +22,6 @@ import uz.miramarket.payment.exception.PaymentConflictException;
 import uz.miramarket.user.exception.AvatarException;
 import uz.miramarket.user.exception.AvatarNotFoundException;
 import uz.miramarket.user.exception.InvalidAvatarException;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.multipart.support.MissingServletRequestPartException;
-import uz.miramarket.auth.api.AuthController;
 
 import java.util.HashMap;
 import java.util.Map;

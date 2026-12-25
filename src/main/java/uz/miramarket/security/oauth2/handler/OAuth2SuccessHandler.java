@@ -2,23 +2,22 @@ package uz.miramarket.security.oauth2.handler;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.HttpHeaders;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import tools.jackson.databind.ObjectMapper;
-import uz.miramarket.common.exception.ErrorResponseDTO;
-import uz.miramarket.security.config.OAuth2Properties;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
+import uz.miramarket.common.exception.ErrorResponseDTO;
+import uz.miramarket.security.config.OAuth2Properties;
 import uz.miramarket.security.oauth2.api.OAuth2RegistrationData;
 import uz.miramarket.security.oauth2.enums.OAuth2Status;
 import uz.miramarket.security.oauth2.service.OAuth2CodeService;
 import uz.miramarket.security.oauth2.service.OAuth2Service;
 
 import java.io.IOException;
-
 
 @Component
 @RequiredArgsConstructor

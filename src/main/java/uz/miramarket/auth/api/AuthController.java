@@ -4,13 +4,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import uz.miramarket.security.oauth2.handler.OAuth2Cookies;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import uz.miramarket.auth.service.AuthService;
 import uz.miramarket.auth.service.TokenService;
 import uz.miramarket.security.oauth2.api.OAuth2CompleteRequest;
+import uz.miramarket.security.oauth2.handler.OAuth2Cookies;
 
 @RestController
 @RequestMapping("/api/auth")
