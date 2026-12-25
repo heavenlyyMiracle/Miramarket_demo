@@ -205,8 +205,8 @@ function App() {
   const [session, setSession] = useState(() => googlePage === "callback" ? "google" : googlePage ? "ready" : hasSession() ? "checking" : "ready");
   useEffect(() => {
     if (session === "google") {
-      googleAuth("login").then(() => setSession("checking")).catch(() => {
-        reset("Вход не завершён. Войдите через Google ещё раз.");
+      googleAuth("login").then(() => setSession("checking")).catch(error => {
+        reset(error.status === 403 ? "Доступ к аккаунту запрещён." : "Вход не завершён. Войдите через Google ещё раз.");
         setSession("ready");
       });
       return;
