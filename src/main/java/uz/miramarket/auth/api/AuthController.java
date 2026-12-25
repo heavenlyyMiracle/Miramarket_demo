@@ -7,8 +7,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import uz.miramarket.auth.enums.AuthStatus;
 import uz.miramarket.auth.service.AuthService;
+import uz.miramarket.auth.service.OtpService;
 import uz.miramarket.auth.service.TokenService;
+import uz.miramarket.security.config.OAuth2Properties;
 import uz.miramarket.security.oauth2.api.OAuth2CompleteRequest;
 import uz.miramarket.security.oauth2.handler.OAuth2Cookies;
 
@@ -20,6 +23,8 @@ public class AuthController {
     private final OAuth2Cookies cookies;
     private final AuthService authService;
     private final TokenService tokenService;
+    private final OtpService otpService;
+    private final OAuth2Properties properties;
 
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest refreshRequest) {
@@ -31,6 +36,42 @@ public class AuthController {
         authService.logout(request);
         return ResponseEntity.noContent().build();
     }
+
+    @PostMapping("/email/send")
+    public ResponseEntity<Void> sendOtp(
+            @Valid @RequestBody EmailRequest request
+    ) {
+        otpService.sendOtp(request.email());
+        return ResponseEntity.accepted().build();
+    }
+
+    @PostMapping("/email/verify")
+    public ResponseEntity<EmailVerifyResponse> verifyEmail(
+            @Valid @RequestBody OtpVerifyRequest request
+    ) {
+        EmailAuthResult result = authService.verifyEmail(request);
+
+        EmailVerifyResponse response = new EmailVerifyResponse(
+                result.status(),
+                result.tokens()
+        );
+
+        if (result.status() == AuthStatus.REGISTRATION_REQUIRED) {
+
+            String cookie = cookies.create(
+                    OAuth2Cookies.REGISTRATION,
+                    result.registrationCode(),
+                    properties.oauth2().registrationTtl()
+            );
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, cookie)
+                    .body(response);
+        }
+
+        return ResponseEntity.ok(response);
+    }
+
 
     @PostMapping(
             value = "/oauth2/complete-registration",

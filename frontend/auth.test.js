@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { googleAuth, authorized, clear, hasSession } from "./auth.js";
+import { googleLogin, completeRegistration, sendEmailCode, verifyEmailCode, authorized, clear, hasSession } from "./auth.js";
 
 test("Google login and registration use the existing session", async t => {
   let request;
@@ -10,7 +10,7 @@ test("Google login and registration use the existing session", async t => {
   });
   t.after(clear);
 
-  await googleAuth("login");
+  await googleLogin();
   assert.equal(request.url, "/api/auth/oauth2/login");
   assert.equal(request.method, "POST");
   assert.equal(request.headers["X-OAuth-Request"], "true");
@@ -19,7 +19,7 @@ test("Google login and registration use the existing session", async t => {
   assert.equal(request.headers.Authorization, "Bearer access");
 
   const avatar = new File(["image"], "photo.png", { type: "image/png" });
-  await googleAuth("complete-registration", { username: "tester", avatar });
+  await completeRegistration({ username: "tester", avatar });
   assert.equal(request.url, "/api/auth/oauth2/complete-registration");
   assert.equal(request.body.get("user").type, "application/json");
   assert.deepEqual(JSON.parse(await request.body.get("user").text()), { username: "tester" });
@@ -30,6 +30,43 @@ test("Google login and registration use the existing session", async t => {
 
 test("expired Google login leaves the user signed out", async t => {
   t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 401 }));
-  await assert.rejects(googleAuth("login"), { status: 401 });
+  await assert.rejects(googleLogin(), { status: 401 });
+  assert.equal(hasSession(), false);
+});
+
+test("email login sends a six-digit string and saves nested tokens", async t => {
+  const email = "test@example.org";
+  const calls = [];
+  t.after(clear);
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([url, options.method, options.body && JSON.parse(options.body)]);
+    if (url.endsWith("/send")) return new Response(null, { status: 202 });
+    if (url.endsWith("/verify")) return Response.json({
+      status: "LOGIN", tokens: { accessToken: "email-access", refreshToken: "email-refresh" },
+    });
+    assert.equal(options.headers.Authorization, "Bearer email-access");
+    return Response.json({});
+  });
+  await sendEmailCode(email);
+  assert.equal(await verifyEmailCode(email, "012345"), "LOGIN");
+  assert.deepEqual(calls, [
+    ["/api/auth/email/send", "POST", { email }],
+    ["/api/auth/email/verify", "POST", { email, code: "012345" }],
+  ]);
+  await authorized("/user/me");
+});
+
+test("new email requires registration before a session is started", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    status: "REGISTRATION_REQUIRED", tokens: null,
+  }));
+  assert.equal(await verifyEmailCode("new@example.org", "012345"), "REGISTRATION_REQUIRED");
+  assert.equal(hasSession(), false);
+});
+
+test("invalid codes and throttling leave the user signed out", async t => {
+  t.mock.method(globalThis, "fetch", async url => new Response(null, { status: url.endsWith("/send") ? 429 : 401 }));
+  await assert.rejects(sendEmailCode("test@example.org"), { status: 429 });
+  await assert.rejects(verifyEmailCode("test@example.org", "123456"), { status: 401 });
   assert.equal(hasSession(), false);
 });

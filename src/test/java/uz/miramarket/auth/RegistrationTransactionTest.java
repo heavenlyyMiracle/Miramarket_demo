@@ -70,7 +70,7 @@ class RegistrationTransactionTest {
     @AfterEach
     void cleanup() {
         redis.delete(key);
-        users.findByGoogleId(subject).ifPresent(user -> {
+        users.findByEmailIgnoreCase(email).ifPresent(user -> {
             jdbc.update("delete from refresh_tokens where username = ?", user.getUsername());
             jdbc.update("delete from wallets where owner_id = ?", user.getId());
             users.delete(user);
@@ -83,6 +83,26 @@ class RegistrationTransactionTest {
                         ("{\"username\":\"" + name + "\"}").getBytes(StandardCharsets.UTF_8)));
         request.cookie(new Cookie("oauth2_registration", code)).header("X-OAuth-Request", "true");
         return request;
+    }
+
+    @Test
+    void emailRegistrationAllowsAnotherAccountWithoutGoogleId() throws Exception {
+        User existing = users.save(User.builder().username("other" + username).email("other" + email).build());
+        try {
+            redis.delete(key);
+            code = codes.generateCode(new OAuth2RegistrationData(null, email, null, null));
+            key = "oauth2:registration:" + code;
+            mvc.perform(registration(username)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                    .andExpect(jsonPath("$.refreshToken").isNotEmpty());
+            User created = users.findByEmailIgnoreCase(email).orElseThrow();
+            assertNotEquals(existing.getId(), created.getId());
+            assertNull(created.getGoogleId());
+            assertNotNull(wallets.getByUsername(username));
+            mvc.perform(registration(username)).andExpect(status().isUnauthorized());
+        } finally {
+            users.delete(existing);
+        }
     }
 
     @Test

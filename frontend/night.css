@@ -27,3 +27,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible { outline-color:
 .auth-form nav { margin:0 }
 .auth-form fieldset { gap:16px }
 body:has(.auth-form) { overflow:hidden }
+.auth-divider { display:flex; align-items:center; gap:14px; color:var(--muted); font-size:13px }
+.auth-divider::before,.auth-divider::after { content:""; flex:1; height:1px; background:var(--edge) }
+.auth-form .otp-address { overflow-wrap:anywhere; line-height:1.55 }
+.auth-form .otp-address strong { color:#f6f7fc }
+.auth-form #otp { font-size:24px; text-align:center; letter-spacing:.45em; font-variant-numeric:tabular-nums }

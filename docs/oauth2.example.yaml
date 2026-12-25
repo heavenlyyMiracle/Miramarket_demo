@@ -1,0 +1,21 @@
+# Merge these sections into src/main/resources/application.yaml.
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  oauth2:
+    cookie-secure: ${COOKIE_SECURE:true}
+    registration-ttl: 5m
+    login-ttl: 60s
+
+cors:
+  allowedHeaders: 'Content-Type, Accept, Authorization, X-OAuth-Request, Idempotency-Key'
+  allowedMethods: 'POST, GET, DELETE, PUT, PATCH, OPTIONS'
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+server:
+  tomcat:
+    max-swallow-size: 6MB

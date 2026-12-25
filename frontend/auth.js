@@ -36,14 +36,32 @@ function registrationForm({ avatar, ...user }) {
   return form;
 }
 
-export async function googleAuth(action, data) {
-  const body = action === "complete-registration"
-    ? registrationForm(data)
-    : undefined;
-  const next = await send("/auth/oauth2/" + action, body, null, "POST", false, {
+export function sendEmailCode(email) {
+  return send("/auth/email/send", { email });
+}
+
+export async function verifyEmailCode(email, code) {
+  const result = await send("/auth/email/verify", { email, code });
+  if (result?.status === "REGISTRATION_REQUIRED") return result.status;
+  if (result?.status !== "LOGIN" || !result.tokens?.accessToken || !result.tokens?.refreshToken)
+    throw new Error("Invalid email verification response");
+  saveSession(result.tokens);
+  return result.status;
+}
+
+async function exchangeCookie(path, body) {
+  const next = await send("/auth/oauth2/" + path, body, null, "POST", false, {
     "X-OAuth-Request": "true",
   });
   saveSession(next);
+}
+
+export function googleLogin() {
+  return exchangeCookie("login");
+}
+
+export function completeRegistration(data) {
+  return exchangeCookie("complete-registration", registrationForm(data));
 }
 
 export function logout() {

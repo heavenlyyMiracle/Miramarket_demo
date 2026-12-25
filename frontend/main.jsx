@@ -16,12 +16,13 @@ import Profile from "./Profile";
 import { Modal } from "./MarketUI";
 import "./night.css";
 import { account } from "./api";
-import { googleAuth, logout, clear, hasSession } from "./auth";
-const googlePage = {
+import LoginForm from "./LoginForm";
+import { googleLogin, completeRegistration, logout, clear, hasSession } from "./auth";
+const authPage = {
   "/oauth2/callback": "callback",
   "/complete-registration": "complete-registration",
 }[location.pathname];
-if (googlePage === "callback") history.replaceState(null, "", "/");
+if (authPage === "callback") history.replaceState(null, "", "/");
 
 const titles = {
   "complete-registration": "Завершите регистрацию",
@@ -196,16 +197,16 @@ function App() {
     window.addEventListener("popstate", syncCatalog);
     return () => window.removeEventListener("popstate", syncCatalog);
   }, []);
-  const [authOpen, setAuthOpen] = useState(!!googlePage && googlePage !== "callback");
+  const [authOpen, setAuthOpen] = useState(!!authPage && authPage !== "callback");
   const [catalogKey, resetCatalog] = useState(0);
-  const [page, set] = useState(googlePage || "login"),
+  const [page, set] = useState(authPage || "login"),
     [user, profile] = useState(null),
     [msg, note] = useState(""),
     [busy, wait] = useState(false);
-  const [session, setSession] = useState(() => googlePage === "callback" ? "google" : googlePage ? "ready" : hasSession() ? "checking" : "ready");
+  const [session, setSession] = useState(() => authPage === "callback" ? "google" : authPage ? "ready" : hasSession() ? "checking" : "ready");
   useEffect(() => {
     if (session === "google") {
-      googleAuth("login").then(() => setSession("checking")).catch(error => {
+      googleLogin().then(() => setSession("checking")).catch(error => {
         reset(error.status === 403 ? "Доступ к аккаунту запрещён." : "Вход не завершён. Войдите через Google ещё раз.");
         setSession("ready");
       });
@@ -247,7 +248,7 @@ function App() {
     note("");
     try {
       if (action === "complete-registration") {
-        await googleAuth(action, data);
+        await completeRegistration(data);
         history.replaceState(null, "", "/");
         setAuthOpen(false);
         go("profile");
@@ -268,7 +269,7 @@ function App() {
       return true;
     } catch (e) {
       if (action === "complete-registration" && e.status === 401)
-        reset("Срок регистрации истёк. Повторите вход через Google.");
+        reset("Срок регистрации истёк. Войдите снова.");
       else if (e.avatarFailed)
         note("Не удалось сохранить фото. Попробуйте ещё раз или уберите его.");
       else if (e.message === "expired")
@@ -305,7 +306,7 @@ function App() {
       </>}
     </div>
   );
-  const googleForm = page === "complete-registration";
+  const registration = page === "complete-registration";
   function settings() {
     if (!["avatar", "logout-all-devices"].includes(page)) return null;
     const close = () => go("profile");
@@ -342,32 +343,39 @@ function App() {
       }}>
       {authOpen && <Modal title={titles[page]} busy={busy} close={() => {
         setAuthOpen(false);
-        if (googleForm) history.replaceState(null, "", "/");
-        if (googleForm && hasSession()) setSession("checking");
+        if (registration) history.replaceState(null, "", "/");
+        if (registration && hasSession()) setSession("checking");
       }}>
-        <form className="auth-form"
-          key={page}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (e.currentTarget.querySelector("[data-checking]")) return;
-            if (googleForm && !busy)
-              run(page, Object.fromEntries(new FormData(e.currentTarget)));
-          }}
-        >
-          <fieldset disabled={busy}>
-            {googleForm && <>
+        {registration ? (
+          <form className="auth-form" onSubmit={event => {
+            event.preventDefault();
+            if (!busy && !event.currentTarget.querySelector("[data-checking]"))
+              run(page, Object.fromEntries(new FormData(event.currentTarget)));
+          }}>
+            <fieldset disabled={busy}>
               <RegistrationFields />
               <button className="primary">
                 {busy ? "Подождите…" : "Создать аккаунт"} <ArrowRight />
               </button>
-            </>}
-            <button type="button" className={googleForm ? "secondary" : "primary"}
-              onClick={() => location.assign("/oauth2/authorization/google")}>
-              {googleForm ? "Выбрать другой аккаунт Google" : "Продолжить с Google"}
-            </button>
-            {msg && <p role="status">{msg}</p>}
-          </fieldset>
-        </form>
+              <button type="button" onClick={() => {
+                history.replaceState(null, "", "/");
+                go("login");
+              }}>Выбрать другой способ входа</button>
+              {msg && <p role="status">{msg}</p>}
+            </fieldset>
+          </form>
+        ) : (
+          <LoginForm busy={busy} wait={wait} message={msg} onVerified={status => {
+            if (status === "REGISTRATION_REQUIRED") {
+              history.replaceState(null, "", "/complete-registration");
+              go("complete-registration");
+            } else {
+              setAuthOpen(false);
+              go("profile");
+              setSession("checking");
+            }
+          }} />
+        )}
       </Modal>}
     </Catalog>
   );
