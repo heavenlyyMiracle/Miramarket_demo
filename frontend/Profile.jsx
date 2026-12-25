@@ -1,7 +1,7 @@
 import Deposit from "./Deposit.jsx";
 import React, { useEffect, useState } from "react";
 import { account } from "./api";
-import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, Layers, LockKeyhole, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
+import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, Layers, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
 import Landscape from "./Landscape";
 import "./profile.css";
 
@@ -97,7 +97,10 @@ export default function Profile({ user, go, run, busy, message, sell, mine, mana
         {message && <div className="line notice" role="status">{message}</div>}
         <div className="settings-panel">
           <h2>Аккаунт</h2>
-          <Setting icon={Mail} title="Изменить почту" detail={user.email} onClick={() => go("change-email")} />
+          <div className="setting">
+            <span className="setting-icon"><Mail /></span>
+            <span>Почта<small>{user.email}</small></span>
+          </div>
           {user.id && <div className="setting">
             <span className="setting-icon">ID</span>
             <span>Идентификатор<small>{user.id}</small>{copied && <small role="status">{copied}</small>}</span>
@@ -106,7 +109,6 @@ export default function Profile({ user, go, run, busy, message, sell, mine, mana
         </div>
         <div className="settings-panel">
           <h2>Безопасность</h2>
-          <Setting icon={LockKeyhole} title="Изменить пароль" onClick={() => go("change-password")} />
           <Setting icon={MonitorOff} title="Выйти на всех устройствах" onClick={() => go("logout-all-devices")} />
         </div>
         {admin && <div className="settings-panel">

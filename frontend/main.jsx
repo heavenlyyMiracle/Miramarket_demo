@@ -4,11 +4,7 @@ import {
   Gamepad2,
   Camera,
   Trash2,
-  Eye,
-  EyeOff,
   ArrowRight,
-  LockKeyhole,
-  Mail,
   User,
 } from "lucide-react";
 import "@fontsource-variable/manrope";
@@ -20,87 +16,33 @@ import Profile from "./Profile";
 import { Modal } from "./MarketUI";
 import "./night.css";
 import { account } from "./api";
-import { googleAuth, login, register, logout, clear, hasSession } from "./auth";
+import { googleAuth, logout, clear, hasSession } from "./auth";
 const googlePage = {
   "/oauth2/callback": "callback",
   "/complete-registration": "complete-registration",
-  "/link-account": "link",
 }[location.pathname];
-if (googlePage) history.replaceState(null, "", "/");
+if (googlePage === "callback") history.replaceState(null, "", "/");
 
 const titles = {
   "complete-registration": "Завершите регистрацию",
-  link: "Привязать Google",
-  login: "С возвращением",
-  register: "Создать аккаунт",
+  login: "Вход в MiraMarket",
   avatar: "Фото профиля",
-  "change-email": "Смена почты",
-  "change-password": "Смена пароля",
   "logout-all-devices": "Выйти на всех устройствах?",
 };
-const fields = {
-  "complete-registration": ["username"],
-  link: ["password"],
-  login: ["username", "password"],
-  register: ["username", "email", "password"],
-  "change-email": ["newEmail", "password"],
-  "change-password": ["oldPassword", "newPassword"],
-};
-const labels = {
-  username: "Имя пользователя",
-  email: "Почта",
-  newEmail: "Новая почта",
-  password: "Пароль",
-  oldPassword: "Текущий пароль",
-  newPassword: "Новый пароль",
-};
-function Field({ name, mode }) {
-  const [show, toggle] = useState(false);
-  const mail = name.toLowerCase().includes("email"),
-    pass = name.toLowerCase().includes("password"),
-    Icon = pass ? LockKeyhole : mail ? Mail : User;
-  return (
+function RegistrationFields() {
+  return <>
     <div>
-      <label htmlFor={name}>{labels[name]}</label>
+      <label htmlFor="username">Имя пользователя</label>
       <div className="input">
-        <Icon />
-        <input
-          id={name}
-          name={name}
-          required
-          minLength={pass ? 8 : mail ? 1 : 3}
-          maxLength={pass ? 72 : mail ? 254 : 50}
-          type={mail ? "email" : pass && !show ? "password" : "text"}
-          autoComplete={
-            pass
-              ? name === "newPassword" || mode === "register"
-                ? "new-password"
-                : "current-password"
-              : mail
-                ? "email"
-                : "username"
-          }
-          placeholder={
-            mail
-              ? "you@example.com"
-              : pass
-                ? "Минимум 8 символов"
-                : "Введите логин"
-          }
-        />
-        {pass && (
-          <button
-            type="button"
-            aria-label={show ? "Скрыть пароль" : "Показать пароль"}
-            onClick={() => toggle(!show)}
-          >
-            {show ? <EyeOff /> : <Eye />}
-          </button>
-        )}
+        <User />
+        <input id="username" name="username" required minLength={3} maxLength={50}
+          autoComplete="username" placeholder="Введите имя пользователя" />
       </div>
     </div>
-  );
+    <AvatarEditor />
+  </>;
 }
+
 function AvatarEditor({ user, run }) {
   const [preview, setPreview] = useState(null);
   const [error, warn] = useState("");
@@ -301,55 +243,34 @@ function App() {
     go("login", message);
   }
   async function run(action, data) {
-    let registered = false;
     wait(true);
     note("");
     try {
-      if (action === "complete-registration" || action === "link") {
+      if (action === "complete-registration") {
         await googleAuth(action, data);
+        history.replaceState(null, "", "/");
         setAuthOpen(false);
         go("profile");
         setSession("checking");
         return;
       }
-      if (action === "login") {
-        await login(data);
-      } else if (action === "register") {
-        await register(data);
-        registered = true;
-      } else {
-        if (action === "logout") await logout();
-        else await account(action, data);
-        if (action === "change-password")
-          return reset("Пароль изменён. Войдите заново.");
-        if (action.startsWith("logout")) return reset("Вы вышли из аккаунта.");
-      }
+      if (action === "logout") await logout();
+      else await account(action, data);
+      if (action.startsWith("logout")) return reset("Вы вышли из аккаунта.");
       profile(await account("profile"));
-      if (action === "register" || action === "login") {
-        setAuthOpen(false);
-      }
       go(
         "profile",
         {
-          "change-email": "Почта обновлена.",
           upload: "Фото обновлено.",
           remove: "Фото удалено.",
         }[action],
       );
       return true;
     } catch (e) {
-      if (action === "link")
-        reset(e.status === 401
-          ? "Проверьте пароль MiraMarket и начните вход через Google заново."
-          : "Не удалось привязать аккаунт. Повторите вход через Google.");
-      else if (action === "complete-registration" && e.status !== 409 && e.status !== 413)
-        reset("Не удалось завершить регистрацию. Повторите вход через Google.");
-      else if (registered)
-        reset("Аккаунт создан, но профиль не загрузился. Войдите снова.");
+      if (action === "complete-registration" && e.status === 401)
+        reset("Срок регистрации истёк. Повторите вход через Google.");
       else if (e.avatarFailed)
-        note(action === "register"
-          ? "Сервер не смог сохранить аватар. Уберите фото и повторите регистрацию."
-          : "Сервер не смог сохранить аватар. Попробуйте позже.");
+        note("Не удалось сохранить фото. Попробуйте ещё раз или уберите его.");
       else if (e.message === "expired")
         reset("Не удалось обновить сессию. Войдите заново.");
       else if (action === "logout")
@@ -362,9 +283,9 @@ function App() {
                 ? "Выберите изображение до 4096 × 4096 пикселей."
                 : "Проверьте введённые данные.",
             413: "Файл слишком большой.",
-            401: "Проверьте логин и пароль.",
+            401: "Войдите снова.",
             403: "Доступ запрещён.",
-            409: "Эти данные уже используются.",
+            409: "Имя или почта уже заняты. Попробуйте другое имя.",
             500: "Внутренняя ошибка сервера. Повторите попытку позже.",
             502: "Сервер недоступен. Повторите попытку позже.",
           }[e.status] ||
@@ -384,9 +305,9 @@ function App() {
       </>}
     </div>
   );
-  const googleForm = page === "link" || page === "complete-registration";
+  const googleForm = page === "complete-registration";
   function settings() {
-    if (!["avatar", "change-email", "change-password", "logout-all-devices"].includes(page)) return null;
+    if (!["avatar", "logout-all-devices"].includes(page)) return null;
     const close = () => go("profile");
     return <Modal title={titles[page]} busy={busy} close={close}>
       <form onSubmit={e => {
@@ -398,9 +319,8 @@ function App() {
             <AvatarEditor user={user} run={run} />
             <p>PNG или JPEG до 5 МБ, не более 4096 × 4096 пикселей.</p>
           </> : <>
-            {page === "logout-all-devices" && <p>Для повторного входа понадобится пароль. На других устройствах доступ сохранится до истечения текущего токена.</p>}
-            {fields[page]?.map(name => <Field key={name} name={name} mode={page} />)}
-            <button className="primary">{busy ? "Подождите…" : page === "logout-all-devices" ? "Выйти везде" : "Сохранить"}</button>
+            <p>На других устройствах доступ сохранится до истечения текущего токена.</p>
+            <button className="primary">{busy ? "Подождите…" : "Выйти везде"}</button>
             <button type="button" onClick={close}>Отмена</button>
           </>}
           {msg && <p role="alert">{msg}</p>}
@@ -422,6 +342,7 @@ function App() {
       }}>
       {authOpen && <Modal title={titles[page]} busy={busy} close={() => {
         setAuthOpen(false);
+        if (googleForm) history.replaceState(null, "", "/");
         if (googleForm && hasSession()) setSession("checking");
       }}>
         <form className="auth-form"
@@ -429,35 +350,19 @@ function App() {
           onSubmit={(e) => {
             e.preventDefault();
             if (e.currentTarget.querySelector("[data-checking]")) return;
-            if (!busy)
+            if (googleForm && !busy)
               run(page, Object.fromEntries(new FormData(e.currentTarget)));
           }}
         >
           <fieldset disabled={busy}>
-            {googleForm ? <p>{page === "link"
-              ? "Эта почта уже зарегистрирована. Введите пароль MiraMarket, чтобы входить через Google."
-              : "Выберите имя для профиля MiraMarket. Фото можно добавить позже."}</p> :
-            <nav aria-label="Вход и регистрация">
-                {["login", "register"].map((p, i) => (
-                  <button
-                    type="button"
-                    key={p}
-                    aria-pressed={page === p}
-                    onClick={() => go(p)}
-                  >
-                    {i ? "Регистрация" : "Вход"}
-                  </button>
-                ))}
-            </nav>}
-            {fields[page]?.map(name => <Field key={name} name={name} mode={page} />)}
-            {(page === "register" || page === "complete-registration") && <AvatarEditor />}
-            <button className="primary">
-              {busy ? "Подождите…" : page === "login" ? "Войти" : page === "link" ? "Привязать и войти" : "Создать аккаунт"}
-              <ArrowRight />
-            </button>
-            <button type="button" className="secondary" onClick={() =>
-              location.assign("/oauth2/authorization/google")
-            }>
+            {googleForm && <>
+              <RegistrationFields />
+              <button className="primary">
+                {busy ? "Подождите…" : "Создать аккаунт"} <ArrowRight />
+              </button>
+            </>}
+            <button type="button" className={googleForm ? "secondary" : "primary"}
+              onClick={() => location.assign("/oauth2/authorization/google")}>
               {googleForm ? "Выбрать другой аккаунт Google" : "Продолжить с Google"}
             </button>
             {msg && <p role="status">{msg}</p>}

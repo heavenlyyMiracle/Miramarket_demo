@@ -3,7 +3,11 @@ package uz.miramarket.security.oauth2.handler;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import tools.jackson.databind.ObjectMapper;
+import uz.miramarket.common.exception.ErrorResponseDTO;
+import uz.miramarket.security.config.OAuth2Properties;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -14,18 +18,18 @@ import uz.miramarket.security.oauth2.service.OAuth2CodeService;
 import uz.miramarket.security.oauth2.service.OAuth2Service;
 
 import java.io.IOException;
-import java.time.Duration;
+
 
 @Component
+@RequiredArgsConstructor
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     private final OAuth2Service oAuth2Service;
     private final OAuth2CodeService oAuth2CodeService;
 
-    public OAuth2SuccessHandler(OAuth2Service oAuth2Service, OAuth2CodeService oAuth2CodeService) {
-        this.oAuth2Service = oAuth2Service;
-        this.oAuth2CodeService = oAuth2CodeService;
-    }
+    private final OAuth2Properties properties;
+    private final OAuth2Cookies cookies;
+    private final ObjectMapper mapper;
 
     @Override
     public void onAuthenticationSuccess(
@@ -35,7 +39,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     ) throws IOException {
 
         if (!(authentication.getPrincipal() instanceof OidcUser user)) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            error(request, response, 401, "OIDC identity required");
             return;
         }
 
@@ -52,43 +56,25 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
                 String code = oAuth2CodeService.generateCode(data);
 
-                ResponseCookie cookie = ResponseCookie
-                        .from("oauth2_registration", code)
-                        .httpOnly(true)
-                        .secure(false)
-                        .sameSite("Lax")
-                        .path("/api/auth/oauth2")
-                        .maxAge(Duration.ofMinutes(5))
-                        .build();
-
-                response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-
-                response.sendRedirect("http://localhost:5173/complete-registration");
+                response.addHeader(HttpHeaders.SET_COOKIE, cookies.create(
+                        OAuth2Cookies.REGISTRATION, code, properties.oauth2().registrationTtl()));
+                response.sendRedirect(properties.frontendUrl() + "/complete-registration");
             }
-
             case LOGIN -> {
-
-                String code = oAuth2CodeService
-                        .generateLoginCode(user.getSubject());
-
-                ResponseCookie cookie = ResponseCookie
-                        .from("oauth2_login", code)
-                        .httpOnly(true)
-                        .secure(false)
-                        .sameSite("Lax")
-                        .path("/api/auth/oauth2")
-                        .maxAge(Duration.ofSeconds(60))
-                        .build();
-
-                response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-
-                response.sendRedirect("http://localhost:5173/oauth2/callback");
+                String code = oAuth2CodeService.generateLoginCode(user.getSubject());
+                response.addHeader(HttpHeaders.SET_COOKIE, cookies.create(
+                        OAuth2Cookies.LOGIN, code, properties.oauth2().loginTtl()));
+                response.sendRedirect(properties.frontendUrl() + "/oauth2/callback");
             }
-
-            case EMAIL_CONFLICT -> response.sendError(HttpServletResponse.SC_CONFLICT,
-                    "Email already registered. Account linking requires verification.");
-            case UNVERIFIED_EMAIL -> response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
-                    "Verified Google email required.");
+            case EMAIL_CONFLICT -> error(request, response, 409, "Email already registered");
+            case UNVERIFIED_EMAIL -> error(request, response, 401, "Verified Google email required");
         }
+    }
+
+    private void error(HttpServletRequest request, HttpServletResponse response, int status, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        mapper.writeValue(response.getWriter(), new ErrorResponseDTO(status, message, request.getRequestURI()));
     }
 }

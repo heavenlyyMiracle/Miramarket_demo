@@ -2,15 +2,15 @@ import { send } from "./http.js";
 import { authorized } from "./auth.js";
 
 export function account(action, data) {
-  const security = "/user/security/";
   const paths = {
+    "logout-all-devices": "/user/security/logout-all-devices",
     profile: "/user/me",
     balance: "/wallet/balance",
     upload: "/avatars/upload-avatar",
     remove: "/avatars/avatar",
   };
-  const path = paths[action] ?? security + action;
-  const method = action === "remove" ? "DELETE" : action.startsWith("change-") ? "PATCH" : undefined;
+  const path = paths[action];
+  const method = action === "remove" ? "DELETE" : action === "logout-all-devices" ? "POST" : undefined;
   return authorized(path, data, method);
 }
 

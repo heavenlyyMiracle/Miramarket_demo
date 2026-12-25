@@ -269,7 +269,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
           {canEdit && !filtering && result && <button onClick={() => open({})}>Добавить игру</button>}
         </div>}
       {!filtering && <Promos sell={startSale} user={user}
-        account={() => user ? visit({mode:"mine"}) : openAccount("register")} />}
+        account={() => user ? visit({mode:"mine"}) : openAccount("login")} />}
     </div>}
     {!me && missingGame && <div className="wrap empty">
       <Gamepad2 />{lookupError || "Загрузка игры…"}

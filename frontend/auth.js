@@ -29,10 +29,6 @@ export function hasSession() {
   return !!tokens;
 }
 
-export async function login(credentials) {
-  saveSession(await send("/auth/login", credentials));
-}
-
 function registrationForm({ avatar, ...user }) {
   const form = new FormData();
   form.append("user", new Blob([JSON.stringify(user)], { type: "application/json" }));
@@ -40,14 +36,10 @@ function registrationForm({ avatar, ...user }) {
   return form;
 }
 
-export async function register(data) {
-  saveSession(await send("/auth/register", registrationForm(data)));
-}
-
 export async function googleAuth(action, data) {
   const body = action === "complete-registration"
     ? registrationForm(data)
-    : action === "link" ? { password: data.password } : undefined;
+    : undefined;
   const next = await send("/auth/oauth2/" + action, body, null, "POST", false, {
     "X-OAuth-Request": "true",
   });

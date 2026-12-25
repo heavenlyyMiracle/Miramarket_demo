@@ -11,7 +11,7 @@ export async function send(path, body, access, method, image, headers) {
   });
   if (!response.ok) {
     const avatarFailed = response.status === 500 &&
-      (await response.text()) === "Failed to save avatar";
+      (await response.json().catch(() => null))?.message === "Failed to save avatar";
     throw Object.assign(new Error("HTTP " + response.status), {
       status: response.status, avatarFailed,
     });

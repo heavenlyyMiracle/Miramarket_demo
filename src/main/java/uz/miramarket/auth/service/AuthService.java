@@ -39,7 +39,12 @@ public class AuthService {
             MultipartFile avatar
     ) {
         OAuth2RegistrationData data =
-                oAuth2CodeService.getData(code);
+                oAuth2CodeService.reserveRegistration(code);
+
+        // PostgreSQL can commit before the Redis cleanup callback runs.
+        if (userRepository.findByGoogleId(data.googleId()).isPresent()) {
+            throw new InvalidTokenException();
+        }
 
         if (userRepository.existsByUsernameOrEmailIgnoreCase(
                 request.username(), data.email())) {
@@ -49,7 +54,6 @@ public class AuthService {
             );
         }
 
-        data = oAuth2CodeService.consumeCode(code);
         return createAccount(request.username(), data.email(), data.googleId(), avatar);
     }
 

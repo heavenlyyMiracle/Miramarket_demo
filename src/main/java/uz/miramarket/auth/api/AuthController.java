@@ -4,7 +4,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseCookie;
+import uz.miramarket.security.oauth2.handler.OAuth2Cookies;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -17,6 +17,7 @@ import uz.miramarket.security.oauth2.api.OAuth2CompleteRequest;
 @RequiredArgsConstructor
 public class AuthController {
 
+    private final OAuth2Cookies cookies;
     private final AuthService authService;
     private final TokenService tokenService;
 
@@ -36,31 +37,24 @@ public class AuthController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<TokenResponse> completeRegistration(
-            @CookieValue("oauth2_registration") String code,
+            @CookieValue(required = false, value = OAuth2Cookies.REGISTRATION) String code,
             @RequestPart("user") @Valid OAuth2CompleteRequest request,
             @RequestPart(value = "avatar", required = false)
             MultipartFile avatar
     ) {
-        return clearCookie("oauth2_registration", authService.completeRegistration(code, request, avatar));
+        return clearCookie(OAuth2Cookies.REGISTRATION, authService.completeRegistration(code, request, avatar));
     }
 
     @PostMapping("/oauth2/login")
     public ResponseEntity<TokenResponse> oauth2Login(
-            @CookieValue("oauth2_login") String code,
-            @RequestHeader("X-OAuth-Request") String header
+            @CookieValue(required = false, value = OAuth2Cookies.LOGIN) String code
     ) {
-        return clearCookie("oauth2_login", authService.oauth2Login(code));
+        return clearCookie(OAuth2Cookies.LOGIN, authService.oauth2Login(code));
     }
 
     private ResponseEntity<TokenResponse> clearCookie(String name, TokenResponse tokens) {
-        ResponseCookie cookie = ResponseCookie.from(name, "")
-                .httpOnly(true)
-                .path("/api/auth/oauth2")
-                .maxAge(0)
-                .build();
-
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .header(HttpHeaders.SET_COOKIE, cookies.clear(name))
                 .body(tokens);
     }
 }

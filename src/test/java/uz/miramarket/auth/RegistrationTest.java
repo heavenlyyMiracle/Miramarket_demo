@@ -39,7 +39,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {"app.frontend-url=http://localhost:5173", "app.oauth2.cookie-secure=true"})
 @Transactional
 class RegistrationTest {
     @Autowired WebApplicationContext context;
@@ -86,6 +86,25 @@ class RegistrationTest {
     }
 
     @Test
+    void onlyTrustedOriginCanUseCredentialedExchanges() throws Exception {
+        String path = "/api/auth/oauth2/login";
+        mvc.perform(options(path).header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "X-OAuth-Request"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        mvc.perform(post(path).header("Origin", "https://untrusted.example")
+                        .header("X-OAuth-Request", "true"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path)).andExpect(status().isForbidden());
+        mvc.perform(post(path).header("X-OAuth-Request", "false")).andExpect(status().isForbidden());
+        mvc.perform(multipart("/api/auth/oauth2/complete-registration")).andExpect(status().isForbidden());
+        mvc.perform(post(path).header("X-OAuth-Request", "true")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test
     void blockedAccountCannotExchangeLoginCode() throws Exception {
         User user = users.save(User.builder().username(username).email(email).googleId(subject).build());
         Cookie code = callback(true).getCookie("oauth2_login");
@@ -101,6 +120,8 @@ class RegistrationTest {
         assertEquals("http://localhost:5173/oauth2/callback", response.getRedirectedUrl());
         Cookie code = response.getCookie("oauth2_login");
         assertTrue(code.isHttpOnly());
+        assertTrue(code.getSecure());
+        assertEquals("/api/auth/oauth2", code.getPath());
         assertEquals(60, code.getMaxAge());
         var login = post("/api/auth/oauth2/login").cookie(code).header("X-OAuth-Request", "true");
         var result = mvc.perform(login).andExpect(status().isOk()).andReturn();
@@ -151,7 +172,7 @@ class RegistrationTest {
         mvc.perform(multipart("/api/auth/oauth2/complete-registration")
                         .file(new MockMultipartFile("user", "blob", "application/json",
                                 ("{\"username\":\"" + username + "\"}").getBytes(StandardCharsets.UTF_8)))
-                        .cookie(code))
+                        .cookie(code).header("X-OAuth-Request", "true"))
                 .andExpect(status().isConflict());
         assertTrue(users.findByGoogleId(subject).isEmpty());
     }
@@ -163,13 +184,15 @@ class RegistrationTest {
         assertEquals("http://localhost:5173/complete-registration", response.getRedirectedUrl());
         Cookie code = response.getCookie("oauth2_registration");
         assertTrue(code.isHttpOnly());
+        assertTrue(code.getSecure());
+        assertEquals("/api/auth/oauth2", code.getPath());
         assertEquals(300, code.getMaxAge());
         String json = """
                 {"username":"%s"}
                 """.formatted(username);
         var request = multipart("/api/auth/oauth2/complete-registration").file(new MockMultipartFile(
                 "user", "blob", "application/json", json.getBytes(StandardCharsets.UTF_8)));
-        request.cookie(code);
+        request.cookie(code).header("X-OAuth-Request", "true");
         if (withAvatar) {
             var bytes = new ByteArrayOutputStream();
             ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);

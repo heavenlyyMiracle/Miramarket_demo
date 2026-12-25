@@ -16,6 +16,8 @@ import uz.miramarket.security.handler.RestAccessDeniedHandler;
 import uz.miramarket.security.handler.RestAuthenticationEntryPoint;
 import uz.miramarket.security.jwt.JwtAuthFilter;
 import uz.miramarket.security.jwt.JwtService;
+import uz.miramarket.security.oauth2.handler.OAuth2CsrfFilter;
+import org.springframework.web.filter.CorsFilter;
 import uz.miramarket.security.oauth2.handler.OAuth2SuccessHandler;
 
 @Configuration
@@ -38,6 +40,7 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable)
 
                 .cors(Customizer.withDefaults())
+                .addFilterAfter(new OAuth2CsrfFilter(restAccessDeniedHandler), CorsFilter.class)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
                 .authorizeHttpRequests( httpRequests -> {

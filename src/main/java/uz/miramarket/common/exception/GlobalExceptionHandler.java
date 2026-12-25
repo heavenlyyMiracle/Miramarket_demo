@@ -19,6 +19,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import uz.miramarket.auth.api.AuthController;
+
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,8 +31,11 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ValidationErrorDTO> handleMethodArgumentNotValidException(
-            MethodArgumentNotValidException ex) {
+    public ResponseEntity<?> handleMethodArgumentNotValidException(
+            MethodArgumentNotValidException ex, HttpServletRequest request) {
+        if (ex.getParameter().getContainingClass() == AuthController.class) {
+            return error(HttpStatus.BAD_REQUEST, "Invalid authentication data", request);
+        }
 
         Map<String, String> errors = new HashMap<>();
 
@@ -87,23 +95,29 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
 
+    @ExceptionHandler({MissingServletRequestPartException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<ErrorResponseDTO> handleInvalidRequest(HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "Invalid request body", request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponseDTO> handleUploadSize(HttpServletRequest request) {
+        return error(HttpStatus.CONTENT_TOO_LARGE, "Upload too large", request);
+    }
+
     @ExceptionHandler(InvalidAvatarException.class)
-    public ResponseEntity<String> handleInvalidAvatar(InvalidAvatarException e) {
-        return ResponseEntity.badRequest().body(e.getMessage());
+    public ResponseEntity<ErrorResponseDTO> handleInvalidAvatar(InvalidAvatarException e, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, e.getMessage(), request);
     }
 
     @ExceptionHandler(AvatarException.class)
-    public ResponseEntity<String> handleAvatarException(AvatarException e) {
-        return ResponseEntity
-                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(e.getMessage());
+    public ResponseEntity<ErrorResponseDTO> handleAvatarException(AvatarException e, HttpServletRequest request) {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage(), request);
     }
 
     @ExceptionHandler(AvatarNotFoundException.class)
-    public ResponseEntity<String> handleAvatarNotFoundException(AvatarNotFoundException e) {
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(e.getMessage());
+    public ResponseEntity<ErrorResponseDTO> handleAvatarNotFoundException(AvatarNotFoundException e, HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, e.getMessage(), request);
     }
 
     @ExceptionHandler({IdempotencyConflictException.class, PaymentConflictException.class })

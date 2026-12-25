@@ -42,6 +42,6 @@ npm run build создаёт dist. На сервере направь /api на 
 
 Для локальной проверки открой http://localhost:5173 и нажми «Продолжить с Google». Vite проксирует /oauth2/authorization/google и /api на Spring Boot. В настройках клиента Google укажи URI возврата http://localhost:8080/login/oauth2/code/google для стандартного порта сервера. Для одноразовых кодов нужен Redis.
 
-После авторизации Spring перенаправляет браузер на localhost:5173. Используй один и тот же хост localhost на обоих портах для передачи cookie. Маршрут /oauth2/callback завершает вход автоматически, /complete-registration запрашивает имя и необязательное фото, /link-account запрашивает пароль существующего аккаунта. После неверного пароля начни вход через Google заново, поскольку сервер уже использовал код привязки.
+После авторизации Spring возвращает браузер на FRONTEND_URL (по умолчанию http://localhost:5173). Для локального HTTP задай COOKIE_SECURE=false при запуске backend. Используй localhost на обоих портах. В production оставь COOKIE_SECURE=true и используй HTTPS. Проксируй /oauth2/authorization/google и /api на Spring Boot. Маршрут /oauth2/callback завершает вход автоматически, /complete-registration запрашивает имя и необязательное фото.
 
 Для проверки запросов без подключения к Google выполни `node --test auth.test.js` в папке frontend.
