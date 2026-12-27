@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.apache.catalina.connector.Response;
+import org.apache.commons.lang3.NotImplementedException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,9 +29,7 @@ public class ChatController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             Authentication authentication
     ) {
-        return ResponseEntity.ok(
-                PageResponse.from(chatService.getMessages(orderId, afterId, PageRequest.of(page - 1, size), authentication))
-        );
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
     }
 
     @PostMapping
@@ -38,8 +38,6 @@ public class ChatController {
             @Valid @RequestBody SendMessageRequest request,
             Authentication authentication
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-                chatService.sendMessage(orderId, request, authentication)
-        );
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
     }
 }

@@ -1,5 +1,7 @@
 package uz.miramarket.order.service;
 
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -21,14 +23,18 @@ import uz.miramarket.listing.exception.ListingNotFoundException;
 import uz.miramarket.listing.repository.ListingRepository;
 import uz.miramarket.listing.service.ListingService;
 import uz.miramarket.order.api.*;
+import uz.miramarket.order.domain.Order;
+import uz.miramarket.order.repository.OrderRepository;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.user.service.UserService;
 import uz.miramarket.wallet.domain.Wallet;
 import uz.miramarket.wallet.service.WalletService;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Service
+@RequiredArgsConstructor
 public class OrderService {
 
     private final ChatService chatService;
@@ -36,14 +42,11 @@ public class OrderService {
     private final ListingRepository listingRepository;
     private final UserService userService;
     private final WalletService walletService;
+    private final OrderRepository orderRepository;
+    private final FrozenMoneyService frozenMoneyService;
 
-    public OrderService(ChatService chatService, ListingService listingService, ListingRepository listingRepository, UserService userService, WalletService walletService) {
-        this.chatService = chatService;
-        this.listingService = listingService;
-        this.listingRepository = listingRepository;
-        this.userService = userService;
-        this.walletService = walletService;
-    }
+    @Value("${marketplace.tax}")
+    private BigDecimal commissionRate;
 
     @Retryable(
             includes = ChatCreationConflictException.class,
@@ -76,10 +79,32 @@ public class OrderService {
         listingService.decreaseQuantity(listing, request.quantity());
 
         walletService.debit(buyerWallet.getId(), totalPrice);
-        
+
+        BigDecimal commissionAmount = totalPrice
+                .multiply(commissionRate)
+                .movePointLeft(2)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        Order order = Order.builder()
+
+                .buyer(buyer)
+                .seller(seller)
+                .listing(listing)
+                .quantity(request.quantity())
+                .commissionAmount(commissionAmount)
+                .commissionRate(commissionRate)
+                .title(listing.getTitle())
+                .description(listing.getDescription())
+                .unitPrice(listing.getPrice())
+                .totalPrice(totalPrice)
+                .build();
+
+        orderRepository.save(order);
+
+        frozenMoneyService.freeze(order);
 
 
-        return null;
+        return toResponse(order, chat.getId().toString());
     }
 
     public Page<OrderResponse> getMine(String side, Pageable pageable, Authentication authentication) {
@@ -108,5 +133,25 @@ public class OrderService {
 
     public OrderResponse resolve(Long id, ResolveDisputeRequest request, Authentication authentication) {
         throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+    }
+
+    private CreateOrderResponse toResponse(Order order, String chatId) {
+        OrderResponse response = new OrderResponse(
+                order.getId(),
+                order.getListing().getId(),
+                order.getBuyer().getId(),
+                order.getSeller().getId(),
+                order.getTitle(),
+                order.getDescription(),
+                order.getUnitPrice(),
+                order.getQuantity(),
+                order.getTotalPrice(),
+                order.getStatus(),
+                null,
+                null,
+                order.getCreatedAt(),
+                order.getUpdatedAt()
+        );
+        return new CreateOrderResponse(response, chatId);
     }
 }

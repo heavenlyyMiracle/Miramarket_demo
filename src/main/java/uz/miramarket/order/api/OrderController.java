@@ -20,7 +20,7 @@ public class OrderController {
     private final OrderService orderService;
 
     @PostMapping
-    public ResponseEntity<OrderResponse> create(
+    public ResponseEntity<CreateOrderResponse> create(
             @Valid @RequestBody CreateOrderRequest request,
             Authentication authentication
     ) {

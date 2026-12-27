@@ -17,6 +17,7 @@ import uz.miramarket.wallet.service.WalletService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -28,6 +29,7 @@ public class FrozenMoneyService {
     private final WalletService walletService;
 
 
+    @Transactional(readOnly = true)
     public FrozenMoney getFrozenMoney(Order order) {
         Optional<FrozenMoney> fm = frozenMoneyRepository.findByOrder(order);
         return fm.orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
@@ -54,22 +56,37 @@ public class FrozenMoneyService {
 
         FrozenMoney fm = getFrozenMoney(order);
 
-        if (fm.getStatus() !=  FrozenMoneyStatus.HELD) {
+        if (fm.getStatus() != FrozenMoneyStatus.HELD) {
             throw new FrozenMoneyConflictException("Frozen money conflict");
         }
 
         BigDecimal amount = fm.getAmount().subtract(order.getCommissionAmount());
 
 
-        Wallet byUsername = walletService.getByUsername(order.getSeller().getUsername());
+        Wallet sellersWallet = walletService.getByUsername(order.getSeller().getUsername());
 
-        walletService.credit(byUsername.getId(), amount);
+        walletService.credit(sellersWallet.getId(), amount);
 
         fm.setStatus(FrozenMoneyStatus.RELEASED);
 
         fm.setProcessedAt(Instant.now());
 
+    }
 
+
+    @Transactional(readOnly = true)
+    public BigDecimal getFrozenMoney( String sellerId ) {
+        return frozenMoneyRepository.sumAmountBySellerIdAndStatus(sellerId, FrozenMoneyStatus.HELD);
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal getRefusedMoney( String sellerId ) {
+        return frozenMoneyRepository.sumAmountBySellerIdAndStatus(sellerId, FrozenMoneyStatus.REFUNDED);
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal getEarnedMoney( String sellerId ) {
+        return frozenMoneyRepository.sumAmountBySellerIdAndStatus(sellerId, FrozenMoneyStatus.RELEASED);
     }
 
 

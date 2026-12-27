@@ -27,15 +27,16 @@ public class FrozenMoney {
     @JoinColumn(name = "order_id", nullable = false, unique = true)
     private Order order;
 
+    @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private FrozenMoneyStatus status;
 
     @CreationTimestamp
     private Instant createdAt;
 
-    @UpdateTimestamp
     private Instant processedAt;
 
     @Version

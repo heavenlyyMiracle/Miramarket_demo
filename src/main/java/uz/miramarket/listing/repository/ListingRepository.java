@@ -1,4 +1,5 @@
 package uz.miramarket.listing.repository;
+import uz.miramarket.listing.domain.ListingStatus;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -7,7 +8,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uz.miramarket.listing.domain.Listing;
-import uz.miramarket.listing.domain.ListingStatus;
 import uz.miramarket.user.domain.User;
 
 import java.util.List;
@@ -43,7 +43,7 @@ UPDATE Listing l
 SET l.version = l.version + 1,
 l.quantity = l.quantity - :quantity,
 l.status = CASE
-WHEN l.quantity = :quantity THEN OUT_OF_STOCK
+WHEN l.quantity = :quantity THEN ListingStatus.OUT_OF_STOCK
 ELSE l.status
 END
 WHERE l.id = :listingId
