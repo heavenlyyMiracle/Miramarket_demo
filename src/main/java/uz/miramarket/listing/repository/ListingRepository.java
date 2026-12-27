@@ -3,7 +3,9 @@ package uz.miramarket.listing.repository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import uz.miramarket.listing.domain.Listing;
 import uz.miramarket.listing.domain.ListingStatus;
 import uz.miramarket.user.domain.User;
@@ -31,4 +33,31 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
     Page<Listing> findAllBySellerAndStatusIsNotIn(User seller, List<ListingStatus> statuses,  Pageable pageable);
 
     Optional<Listing> findByIdAndStatusIsNotIn(Long id, List<ListingStatus> statuses);
+
+
+
+    @Modifying
+    @Query("""
+
+UPDATE Listing l
+SET l.version = l.version + 1,
+l.quantity = l.quantity - :quantity,
+l.status = CASE
+WHEN l.quantity = :quantity THEN OUT_OF_STOCK
+ELSE l.status
+END
+WHERE l.id = :listingId
+AND l.status = ACTIVE
+AND l.version = :version
+AND l.quantity >= :quantity
+""")
+    int decreaseQuantity(
+            @Param("listingId") Long listingId,
+            @Param("quantity") int quantity,
+            @Param("version") Long version
+    );
+
+
+
+
 }

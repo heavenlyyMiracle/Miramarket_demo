@@ -33,7 +33,7 @@ public class Listing {
     private Category category;
 
     @Version
-    private Integer version;
+    private Long version;
 
     @Column(nullable = false, length = 150)
     private String title;
@@ -52,7 +52,6 @@ public class Listing {
     }
 
     public void setTitle(String title) {
-        // Preserve the original URL of listings created before the slug column existed.
         if (id != null && slug == null && this.title != null) initializeSlug();
         this.title = title;
     }
@@ -66,6 +65,9 @@ public class Listing {
 
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal price;
+
+
+    private BigDecimal commissionRate;
 
 
     @Enumerated(EnumType.STRING)

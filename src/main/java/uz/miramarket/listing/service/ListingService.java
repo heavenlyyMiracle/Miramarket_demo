@@ -10,6 +10,7 @@ import uz.miramarket.catalog.category.domain.Category;
 import uz.miramarket.catalog.category.exception.CategoryNotFoundException;
 import uz.miramarket.catalog.category.repository.CategoryRepository;
 import uz.miramarket.common.api.PageResponse;
+import uz.miramarket.common.exception.ListingConflictException;
 import uz.miramarket.listing.api.ListingCreateRequest;
 import uz.miramarket.listing.api.ListingResponse;
 import uz.miramarket.listing.api.ListingUpdateRequest;
@@ -208,4 +209,15 @@ public class ListingService {
         listing.setStatus(ListingStatus.REJECTED);
         return toResponse(listing);
     }
+
+
+    public void decreaseQuantity(Listing listing, int quantity) {
+        int updated = listingRepository.decreaseQuantity(listing.getId(), quantity , listing.getVersion());
+
+        if (updated == 0) {
+            throw new ListingConflictException("Listing has changed or is no longer available");
+        }
+    }
+
+
 }

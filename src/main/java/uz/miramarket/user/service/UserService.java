@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import uz.miramarket.auth.exception.InvalidTokenException;
 import uz.miramarket.common.exception.ItemNotFoundException;
+import uz.miramarket.listing.domain.Listing;
+import uz.miramarket.listing.repository.ListingRepository;
 import uz.miramarket.user.api.UserResponse;
 import uz.miramarket.user.domain.Status;
 import uz.miramarket.user.domain.User;
@@ -20,6 +22,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final AvatarService avatarService;
+    private final ListingRepository listingRepository;
 
     public User getByUsername(String username) {
         Optional<User> optional = userRepository.findByUsername(username);

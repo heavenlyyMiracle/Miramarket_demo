@@ -1,0 +1,79 @@
+package uz.miramarket.order.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import uz.miramarket.common.exception.FrozenMoneyConflictException;
+import uz.miramarket.common.exception.FrozenMoneyNotFoundException;
+import uz.miramarket.order.domain.FrozenMoney;
+import uz.miramarket.order.domain.FrozenMoneyStatus;
+import uz.miramarket.order.domain.Order;
+import uz.miramarket.order.domain.OrderStatus;
+import uz.miramarket.order.repository.FrozenMoneyRepository;
+import uz.miramarket.user.domain.User;
+import uz.miramarket.wallet.domain.Wallet;
+import uz.miramarket.wallet.service.WalletService;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.Optional;
+
+@Service
+@RequiredArgsConstructor
+public class FrozenMoneyService {
+
+
+    private final FrozenMoneyRepository frozenMoneyRepository;
+    private final WalletService walletService;
+
+
+    public FrozenMoney getFrozenMoney(Order order) {
+        Optional<FrozenMoney> fm = frozenMoneyRepository.findByOrder(order);
+        return fm.orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
+    }
+
+
+
+    @Transactional
+    public void freeze(Order order ) {
+
+        FrozenMoney fm = FrozenMoney.builder()
+                .order(order)
+                .amount(order.getTotalPrice())
+                .status(FrozenMoneyStatus.HELD)
+                .build();
+
+        frozenMoneyRepository.save(fm);
+
+    }
+
+    @Transactional
+    public void release(Order order) {
+
+
+        FrozenMoney fm = getFrozenMoney(order);
+
+        if (fm.getStatus() !=  FrozenMoneyStatus.HELD) {
+            throw new FrozenMoneyConflictException("Frozen money conflict");
+        }
+
+        BigDecimal amount = fm.getAmount().subtract(order.getCommissionAmount());
+
+
+        Wallet byUsername = walletService.getByUsername(order.getSeller().getUsername());
+
+        walletService.credit(byUsername.getId(), amount);
+
+        fm.setStatus(FrozenMoneyStatus.RELEASED);
+
+        fm.setProcessedAt(Instant.now());
+
+
+    }
+
+
+
+
+
+}

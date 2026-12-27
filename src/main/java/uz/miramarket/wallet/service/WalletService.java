@@ -1,10 +1,9 @@
 package uz.miramarket.wallet.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uz.miramarket.common.exception.InsufficientBalanceException;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.wallet.api.WalletResponse;
 import uz.miramarket.wallet.domain.Wallet;
@@ -53,7 +52,7 @@ public class WalletService {
 
 
     @Transactional
-    public void deposit(Long walletId, BigDecimal amount) {
+    public void credit(Long walletId, BigDecimal amount) {
 
         if (amount == null || amount.signum() <= 0) {
             throw new IllegalArgumentException("Invalid amount");
@@ -68,29 +67,27 @@ public class WalletService {
         }
     }
 
-
-
-    @Retryable(
-            includes = OptimisticLockingFailureException.class,
-            maxRetries = 2,
-            delay = 100
-    )
     @Transactional
-    public void credit(String userId, BigDecimal amount) {
-        Optional<Wallet> optionalWallet = walletRepository.findWalletByUserId(userId);
-        Wallet wallet = optionalWallet.orElseThrow(() -> new WalletNotFoundException("Wallet not found"));
-        wallet.setBalance(wallet.getBalance().add(amount));
-    }
+    public void debit(Long walletId, BigDecimal amount) {
 
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("Invalid amount");
+        }
+
+        int decrementBalance = walletRepository.decrementBalance(walletId, amount);
+
+        if (decrementBalance == 0) {
+            throw new InsufficientBalanceException("Insufficient balance");
+        }
+
+
+
+
+    }
 
 
     private WalletResponse toResponse(Wallet wallet) {
         return new WalletResponse(wallet.getBalance(), BigDecimal.ZERO);
     }
-
-
-
-
-
 
 }

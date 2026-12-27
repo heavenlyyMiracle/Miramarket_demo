@@ -22,7 +22,7 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     Optional<Wallet> findWalletByUserId(String userId);
 
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Modifying(flushAutomatically = true)
     @Query("""
         UPDATE Wallet w
         SET w.balance = w.balance + :amount,
@@ -33,6 +33,22 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
             @Param("walletId") Long walletId,
             @Param("amount") BigDecimal amount
     );
+
+
+
+    @Modifying
+    @Query("""
+        UPDATE Wallet w
+        SET w.balance = w.balance - :amount,
+        w.version = w.version + 1
+        WHERE w.id = :walletId
+        AND w.balance - :amount >= 0
+        """)
+    int decrementBalance(
+            @Param("walletId") Long walletId,
+            @Param("amount") BigDecimal amount
+    );
+
 
 
 }
