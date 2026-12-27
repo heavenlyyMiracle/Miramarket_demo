@@ -25,4 +25,6 @@ public interface FrozenMoneyRepository extends JpaRepository<FrozenMoney, Long> 
             @Param("sellerId") String sellerId,
             @Param("status") FrozenMoneyStatus status
     );
+
+    Optional<FrozenMoney> findByOrder_Id(Long orderId);
 }

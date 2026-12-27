@@ -67,8 +67,7 @@ public class Listing {
     private BigDecimal price;
 
     @Column(nullable = false, precision = 5, scale = 2)
-    @Builder.Default
-    private BigDecimal commissionRate = BigDecimal.ZERO;
+    private BigDecimal commissionRate;
 
 
     @Enumerated(EnumType.STRING)

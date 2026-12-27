@@ -1,6 +1,7 @@
 package uz.miramarket.listing.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -24,6 +25,7 @@ import uz.miramarket.listing.repository.ListingRepository;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.user.service.UserService;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -36,6 +38,9 @@ public class ListingService {
     private final UserService userService;
     private final CategoryRepository categoryRepository;
     private final ListingImageService listingImageService;
+
+    @Value("${marketplace.tax}")
+    private BigDecimal commissionRate;
 
     @Transactional(readOnly = true)
     public Page<ListingResponse> getByCategory(Long categoryId, Pageable pageable, ListingStatus listingStatus) {
@@ -97,6 +102,7 @@ public class ListingService {
                 .price(request.price())
                 .quantity(request.quantity())
                 .images(listingImageService.saveAll(request.images()))
+                .commissionRate(commissionRate)
                 .build();
 
         return toResponse(listingRepository.save(listing));

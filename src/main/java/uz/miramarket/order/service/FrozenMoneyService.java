@@ -74,6 +74,26 @@ public class FrozenMoneyService {
     }
 
 
+    @Transactional
+    public void refund(Long orderId) {
+        FrozenMoney frozenMoney = frozenMoneyRepository.findByOrder_Id(orderId)
+                .orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
+
+        if (frozenMoney.getStatus() != FrozenMoneyStatus.HELD) {
+            throw new FrozenMoneyConflictException("Only held funds can be refunded");
+        }
+
+        User buyer = frozenMoney.getOrder().getBuyer();
+        Wallet buyersWallet = walletService.getByUsername(buyer.getUsername());
+        walletService.credit(buyersWallet.getId(), frozenMoney.getAmount());
+
+        frozenMoney.setStatus(FrozenMoneyStatus.REFUNDED);
+        frozenMoney.setProcessedAt(Instant.now());
+    }
+
+
+
+
     @Transactional(readOnly = true)
     public BigDecimal getFrozenMoney( String sellerId ) {
         return frozenMoneyRepository.sumAmountBySellerIdAndStatus(sellerId, FrozenMoneyStatus.HELD);

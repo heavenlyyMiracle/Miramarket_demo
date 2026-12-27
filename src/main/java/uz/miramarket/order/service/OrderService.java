@@ -12,9 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import uz.miramarket.chat.domain.Chat;
 import uz.miramarket.chat.service.ChatService;
-import uz.miramarket.common.exception.ChatCreationConflictException;
-import uz.miramarket.common.exception.ListingConflictException;
-import uz.miramarket.common.exception.SelfPurchaseException;
+import uz.miramarket.common.exception.*;
 import uz.miramarket.listing.api.ListingResponse;
 import uz.miramarket.listing.domain.Listing;
 import uz.miramarket.listing.domain.ListingStatus;
@@ -24,6 +22,7 @@ import uz.miramarket.listing.repository.ListingRepository;
 import uz.miramarket.listing.service.ListingService;
 import uz.miramarket.order.api.*;
 import uz.miramarket.order.domain.Order;
+import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.repository.OrderRepository;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.user.service.UserService;
@@ -44,9 +43,6 @@ public class OrderService {
     private final WalletService walletService;
     private final OrderRepository orderRepository;
     private final FrozenMoneyService frozenMoneyService;
-
-    @Value("${marketplace.tax}")
-    private BigDecimal commissionRate;
 
     @Retryable(
             includes = ChatCreationConflictException.class,
@@ -81,7 +77,7 @@ public class OrderService {
         walletService.debit(buyerWallet.getId(), totalPrice);
 
         BigDecimal commissionAmount = totalPrice
-                .multiply(commissionRate)
+                .multiply(listing.getCommissionRate())
                 .movePointLeft(2)
                 .setScale(2, RoundingMode.HALF_UP);
 
@@ -92,7 +88,7 @@ public class OrderService {
                 .listing(listing)
                 .quantity(request.quantity())
                 .commissionAmount(commissionAmount)
-                .commissionRate(commissionRate)
+                .commissionRate(listing.getCommissionRate())
                 .title(listing.getTitle())
                 .description(listing.getDescription())
                 .unitPrice(listing.getPrice())
@@ -115,8 +111,22 @@ public class OrderService {
         throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
     }
 
+    @Transactional
     public OrderResponse deliver(Long id, Authentication authentication) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+
+        Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException("Order not found"));
+
+        if (!order.getSeller().getUsername().equals(authentication.getName())) {
+            throw new OrderForbiddenException("You cant deliver this order");
+        }
+
+        if (order.getStatus() != OrderStatus.IN_PROGRESS) {
+            throw new OrderAlreadyDeliveredException("This order is already delivered");
+        }
+
+        order.setStatus(OrderStatus.DELIVERED);
+
+        return toResponse(order);
     }
 
     public OrderResponse confirm(Long id, Authentication authentication) {
@@ -136,7 +146,11 @@ public class OrderService {
     }
 
     private CreateOrderResponse toResponse(Order order, String chatId) {
-        OrderResponse response = new OrderResponse(
+        return new CreateOrderResponse(toResponse(order), chatId);
+    }
+
+    private OrderResponse toResponse(Order order) {
+        return new OrderResponse(
                 order.getId(),
                 order.getListing().getId(),
                 order.getBuyer().getId(),
@@ -152,6 +166,5 @@ public class OrderService {
                 order.getCreatedAt(),
                 order.getUpdatedAt()
         );
-        return new CreateOrderResponse(response, chatId);
     }
 }
