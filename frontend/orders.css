@@ -1,0 +1,46 @@
+.order-form, .order-summary { overflow-wrap:anywhere }
+.order-summary { padding:16px; background:var(--surface); border-radius:14px }
+.order-summary p, .order-form small { display:block; margin-top:5px; font-size:13px; color:var(--muted) }
+.order-form .primary { margin:0 }
+.order-stepper { display:flex; align-items:center; border-radius:12px; background:var(--surface) }
+.order-stepper button { padding:12px; color:var(--blue) }
+.order-stepper svg { width:17px; height:17px }
+.market .order-stepper input { margin:0; width:72px; padding:9px 2px; text-align:center; appearance:textfield; border:none }
+.order-stepper input::-webkit-inner-spin-button { appearance:none }
+.order-wallet { border-top:1px solid var(--edge); padding-top:16px; color:var(--muted); font-size:14px }
+.order-wallet b { margin-left:auto }
+@media(max-width:420px) {
+  .order-form .line { flex-wrap:wrap; gap:6px }
+  .order-stepper button { padding:9px }
+}
+.order-page { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding-top:32px }
+.order-page h1 { margin:0; font-size:clamp(24px,3vw,32px) }
+.order-tabs, .order-notice { display:flex; align-items:center; gap:8px }
+.order-tabs { padding:4px; background:var(--panel); border-radius:14px; justify-self:start; margin-bottom:6px }
+.order-tabs button { border-radius:11px; padding:11px 18px; font-size:14px; color:var(--muted) }
+.order-tabs [aria-pressed=true] { background:var(--surface); color:var(--blue) }
+.order-row,.order-totals { display:grid; gap:16px; align-items:center }
+.order-row { grid-template-columns:minmax(0,1fr) 22% 230px; padding:22px; background:var(--panel); border:1px solid var(--edge); border-radius:18px }
+.order-row h2,.order-totals b { font-size:18px; margin:6px 0 }
+.order-row p,.order-meta,.order-totals { font-size:13px; color:var(--muted) }
+.order-row summary { color:var(--blue); font-size:13px; margin-top:8px; cursor:pointer }
+.order-row details p { white-space:pre-wrap; margin-top:8px }
+.order-price strong { font-size:18px }
+.order-state { display:grid; justify-items:end; gap:6px }
+.order-state span { border-radius:12px; padding:5px 12px; color:var(--blue); background:#428aff1c; font-size:13px; font-weight:700 }
+.order-state [data-state=COMPLETED], .order-notice { background:#28cc951c; color:#64e0b1 }
+.order-state .primary { font-size:14px; height:42px; border-radius:12px }
+.order-notice,.order-totals div { padding:16px; border-radius:14px }
+.order-totals { grid-template-columns:repeat(3, minmax(0,1fr)) }
+.order-totals div { background:var(--surface) }
+.order-totals b { display:block; color:white; margin-bottom:0 }
+.order-page .tools { justify-content:center }
+@media(max-width:760px) {
+  .order-row,.order-totals { grid-template-columns:minmax(0,1fr) }
+  .order-row { padding:16px; gap:12px }
+  .order-state { justify-items:start }
+  .order-totals { gap:5px }
+  .order-totals div,.order-price { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap }
+  .order-totals b { margin:0; font-size:15px }
+  .order-tabs button { padding:10px }
+}
