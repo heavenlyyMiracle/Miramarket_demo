@@ -9,6 +9,8 @@ public record OrderResponse(
         Long listingId,
         String buyerId,
         String sellerId,
+        String buyerUsername,
+        String sellerUsername,
         String title,
         String description,
         BigDecimal unitPrice,

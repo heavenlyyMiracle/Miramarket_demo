@@ -25,6 +25,12 @@ public class AdminCategoryController {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryResponse);
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<Void> updateCategory(@PathVariable Long id, @Valid @RequestBody CategoryUpdateRequest request) {
+        categoryService.update(id, request);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/delete/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id){
 

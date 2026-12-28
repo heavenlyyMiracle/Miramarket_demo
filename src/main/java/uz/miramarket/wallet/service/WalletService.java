@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.miramarket.common.exception.InsufficientBalanceException;
+import uz.miramarket.order.domain.FrozenMoneyStatus;
+import uz.miramarket.order.repository.FrozenMoneyRepository;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.wallet.api.WalletResponse;
 import uz.miramarket.wallet.domain.Wallet;
@@ -19,6 +21,7 @@ public class WalletService {
 
 
     private final WalletRepository walletRepository;
+    private final FrozenMoneyRepository frozenMoneyRepository;
 
 
     @Transactional(readOnly = true)
@@ -85,7 +88,10 @@ public class WalletService {
 
 
     private WalletResponse toResponse(Wallet wallet) {
-        return new WalletResponse(wallet.getBalance(), BigDecimal.ZERO);
+        BigDecimal held = frozenMoneyRepository.sumAmountBySellerIdAndStatus(
+                wallet.getOwner().getId(), FrozenMoneyStatus.HELD
+        );
+        return new WalletResponse(wallet.getBalance(), held);
     }
 
 }

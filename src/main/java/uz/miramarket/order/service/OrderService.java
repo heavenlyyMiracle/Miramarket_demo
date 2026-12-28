@@ -66,6 +66,10 @@ public class OrderService {
             throw new ListingForbiddenException("You cannot purchase this listing");
         }
 
+        if (request.expectedUnitPrice() != null && listing.getPrice().compareTo(request.expectedUnitPrice()) != 0) {
+            throw new ListingConflictException("Listing price changed");
+        }
+
         Chat chat = chatService.getOrCreate(buyer, seller);
 
         Wallet buyerWallet = walletService.getByUsername(authentication.getName());
@@ -103,8 +107,22 @@ public class OrderService {
         return toResponse(order, chat.getId().toString());
     }
 
+    @Transactional(readOnly = true)
     public Page<OrderResponse> getMine(String side, Pageable pageable, Authentication authentication) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        String username = authentication.getName();
+        Page<Order> orders = switch (side) {
+            case "buyer" -> orderRepository.findByBuyer_UsernameOrderByIdDesc(username, pageable);
+            case "seller" -> orderRepository.findBySeller_UsernameOrderByIdDesc(username, pageable);
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected buyer or seller");
+        };
+        return orders.map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public SalesSummary getSalesSummary(Authentication authentication) {
+        String id = userService.getByUsername(authentication.getName()).getId();
+        return new SalesSummary(frozenMoneyService.getFrozenMoney(id),
+                frozenMoneyService.getEarnedMoney(id), frozenMoneyService.getRefusedMoney(id));
     }
 
     public OrderResponse getById(Long id, Authentication authentication) {
@@ -129,8 +147,26 @@ public class OrderService {
         return toResponse(order);
     }
 
+    @Transactional
     public OrderResponse confirm(Long id, Authentication authentication) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+
+
+        Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException("Order not found"));
+
+        if (!order.getBuyer().getUsername().equals(authentication.getName())) {
+            throw new OrderForbiddenException("You cant confirm this order");
+        }
+
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new OrderStatusConflictException("Only delivered orders can be confirmed");
+        }
+
+        order.setStatus(OrderStatus.COMPLETED);
+
+        frozenMoneyService.scheduleRelease(order);
+
+
+        return toResponse(order);
     }
 
     public OrderResponse dispute(Long id, DisputeRequest request, Authentication authentication) {
@@ -155,6 +191,8 @@ public class OrderService {
                 order.getListing().getId(),
                 order.getBuyer().getId(),
                 order.getSeller().getId(),
+                order.getBuyer().getUsername(),
+                order.getSeller().getUsername(),
                 order.getTitle(),
                 order.getDescription(),
                 order.getUnitPrice(),

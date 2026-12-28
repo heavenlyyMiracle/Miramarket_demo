@@ -23,6 +23,7 @@ import java.util.Optional;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -55,6 +56,22 @@ class CatalogControllerTest {
             mvc.perform(post("/api/admin/game/1/" + action))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(active));
         }
+    }
+
+    @Test
+    void categoryEditChangesNameAndSortOrderOnly() throws Exception {
+        var category = Category.builder().id(1L).slug("items").name("Items").build();
+        when(categories.findById(1L)).thenReturn(Optional.of(category));
+        String json = """
+                {"name":"Skins","sortOrder":7}
+                """;
+        mvc.perform(put("/api/admin/category/1").contentType("application/json").content(json))
+                .andExpect(status().isNoContent());
+        assertEquals("Skins", category.getName());
+        assertEquals(7, category.getSortOrder());
+        assertEquals("items", category.getSlug());
+        mvc.perform(put("/api/admin/category/2").contentType("application/json").content(json))
+                .andExpect(status().isNotFound());
     }
 
     @Test

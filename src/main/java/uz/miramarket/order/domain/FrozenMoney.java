@@ -39,6 +39,8 @@ public class FrozenMoney {
 
     private Instant processedAt;
 
+    private Instant releaseAt;
+
     @Version
     private Long version;
 

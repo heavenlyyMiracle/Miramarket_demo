@@ -10,6 +10,7 @@ export function sellerUrl(username) {
 
 export function catalogDestination() {
   if (productAddress()) return null;
+  if (location.pathname === "/me/orders") return {mode:"orders"};
   const parts = location.pathname.replace(/^\/|\/$/g, "").split("/");
   if (parts[0] === "users" && parts.length === 2) {
     try {

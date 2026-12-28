@@ -1,7 +1,7 @@
 import Deposit from "./Deposit.jsx";
 import React, { useEffect, useState } from "react";
 import { account } from "./api";
-import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, Layers, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
+import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, ReceiptText, Layers, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
 import Landscape from "./Landscape";
 import "./profile.css";
 
@@ -49,7 +49,7 @@ function Setting({ icon: Icon, title, detail, onClick }) {
   </button>;
 }
 
-export default function Profile({ user, go, run, busy, message, sell, mine, manage, moderate, children }) {
+export default function Profile({ user, go, run, busy, message, sell, mine, orders, manage, moderate, children }) {
   const [failed, fail] = useState(false);
   const [copied, feedback] = useState("");
   const [deposit, setDeposit] = useState(false);
@@ -85,6 +85,7 @@ export default function Profile({ user, go, run, busy, message, sell, mine, mana
           {admin && <span className="role"><ShieldCheck />Администратор</span>}
           {!Number.isNaN(joined.getTime()) && <p><CalendarDays />На сайте с {joined.toLocaleDateString("ru-RU", {day:"numeric",month:"long",year:"numeric"})}</p>}
           <button className="primary" onClick={sell}><Plus />Продать</button>
+          <button className="secondary" onClick={orders}><ReceiptText />Мои заказы</button>
           <button className="secondary" onClick={mine}><Layers />Мои объявления</button>
         </div>
       </div>

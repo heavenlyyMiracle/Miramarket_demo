@@ -189,7 +189,7 @@ function App() {
       if (productAddress()) return;
       const next = catalogDestination();
       navigate(current => {
-        if (next && current?.game?.slug === next.gameSlug) return {...next, game:current.game};
+        if (next?.gameSlug && current?.game?.slug === next.gameSlug) return {...next, game:current.game};
         if (!next && ["mine","admin"].includes(current?.mode)) return current;
         return next;
       });

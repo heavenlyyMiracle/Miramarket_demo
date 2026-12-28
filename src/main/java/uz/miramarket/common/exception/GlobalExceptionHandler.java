@@ -47,21 +47,22 @@ public class GlobalExceptionHandler {
                 .body(new ValidationErrorDTO("VALIDATION_ERROR", errors));
     }
 
-    @ExceptionHandler(ItemNotFoundException.class)
+    @ExceptionHandler({ItemNotFoundException.class, OrderNotFoundException.class})
     public ResponseEntity<ErrorResponseDTO> handleItemNotFoundException(
-            ItemNotFoundException ex, HttpServletRequest request) {
+            RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(ListingForbiddenException.class)
-    public ResponseEntity<ErrorResponseDTO> handleListingForbidden(
-            ListingForbiddenException ex, HttpServletRequest request) {
+    @ExceptionHandler({ListingForbiddenException.class, OrderForbiddenException.class, SelfPurchaseException.class})
+    public ResponseEntity<ErrorResponseDTO> handleForbidden(
+            RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(ListingModerationException.class)
-    public ResponseEntity<ErrorResponseDTO> handleListingModeration(
-            ListingModerationException ex, HttpServletRequest request) {
+    @ExceptionHandler({ListingModerationException.class, ListingConflictException.class,
+            OrderAlreadyDeliveredException.class, OrderStatusConflictException.class, FrozenMoneyConflictException.class})
+    public ResponseEntity<ErrorResponseDTO> handleConflict(
+            RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 

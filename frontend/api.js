@@ -18,8 +18,8 @@ export function catalog(path) {
   return send("/games" + path);
 }
 
-export function admin(path, data) {
-  return authorized("/admin/" + path, data);
+export function admin(path, data, method) {
+  return authorized("/admin/" + path, data, method);
 }
 
 export function listings(path, method = "GET", body) {
@@ -30,4 +30,8 @@ export function listingPhoto(url) {
   if (!/^\/api\/listings\/images\/[a-f0-9-]{36}$/i.test(url))
     throw new Error("Invalid listing image URL");
   return authorized(url.slice(4), undefined, "GET", true);
+}
+
+export function orders(path, data, method) {
+  return authorized("/orders" + path, data, method);
 }

@@ -17,6 +17,7 @@ import uz.miramarket.wallet.service.WalletService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,14 +52,16 @@ public class FrozenMoneyService {
     }
 
     @Transactional
-    public void release(Order order) {
+    public void release(Long frozenMoneyId) {
 
 
-        FrozenMoney fm = getFrozenMoney(order);
+        FrozenMoney fm = frozenMoneyRepository.findById(frozenMoneyId).orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
 
         if (fm.getStatus() != FrozenMoneyStatus.HELD) {
             throw new FrozenMoneyConflictException("Frozen money conflict");
         }
+
+        Order order = fm.getOrder();
 
         BigDecimal amount = fm.getAmount().subtract(order.getCommissionAmount());
 
@@ -108,6 +111,30 @@ public class FrozenMoneyService {
     public BigDecimal getEarnedMoney( String sellerId ) {
         return frozenMoneyRepository.sumAmountBySellerIdAndStatus(sellerId, FrozenMoneyStatus.RELEASED);
     }
+
+
+    @Transactional
+    public void scheduleRelease(Order order) {
+
+        FrozenMoney frozenMoney = getFrozenMoney(order);
+
+        if (frozenMoney.getStatus() != FrozenMoneyStatus.HELD) {
+            throw new FrozenMoneyConflictException("Funds are not held");
+        }
+
+        if (frozenMoney.getReleaseAt() != null) {
+            throw new FrozenMoneyConflictException("Release already scheduled");
+        }
+
+        frozenMoney.setReleaseAt(Instant.now().plus( 7, ChronoUnit.DAYS ));
+
+
+
+    }
+
+
+
+
 
 
 

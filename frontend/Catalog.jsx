@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { CirclePlus, LayoutGrid, ShieldCheck, ChevronLeft, ChevronRight, Gamepad2, Layers, Plus, Search, Settings2, Trash2, User } from "lucide-react";
+import Orders from "./Orders";
+import { Pencil, ReceiptText, CirclePlus, LayoutGrid, ShieldCheck, ChevronLeft, ChevronRight, Gamepad2, Layers, Plus, Search, Settings2, Trash2, User } from "lucide-react";
 import { admin, catalog } from "./api";
 import Listings, { ProductPage } from "./Listings";
 import { follow, gameUrl, sellerUrl } from "./catalogRoute";
@@ -10,12 +11,14 @@ import "./catalog.css";
 
 import { Cover, Modal } from "./MarketUI";
 
-function CreateForm({ game, submit }) {
+function CreateForm({ game, category, submit }) {
   return <form onSubmit={e => {
     e.preventDefault();
     const { name, slug, image, sortOrder } = Object.fromEntries(new FormData(e.currentTarget));
     const fields = { name: name.trim(), slug };
-    if (game) {
+    if (category) {
+      submit("category/" + category.id, { name: fields.name, sortOrder: Number(sortOrder) }, "PUT");
+    } else if (game) {
       submit("category/create", { ...fields, gameId: game.id, sortOrder: Number(sortOrder) });
     } else {
       const data = new FormData();
@@ -24,12 +27,12 @@ function CreateForm({ game, submit }) {
       submit("game/create", data);
     }
   }}>
-    <label>Название<input name="name" required minLength={2} maxLength={100} placeholder={game ? "Предметы" : "Dota 2"} /></label>
-    <label>Адрес (slug)<input name="slug" required maxLength={100} pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Строчные латинские буквы и цифры, разделённые дефисом" placeholder={game ? "items" : "dota-2"} /></label>
+    <label>Название<input name="name" defaultValue={category?.name} required minLength={2} maxLength={100} placeholder={game ? "Предметы" : "Dota 2"} /></label>
+    {!category && <label>Адрес (slug)<input name="slug" required maxLength={100} pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Строчные латинские буквы и цифры, разделённые дефисом" placeholder={game ? "items" : "dota-2"} /></label>}
     {game
-      ? <label>Порядок сортировки<input name="sortOrder" type="number" required defaultValue="0" /></label>
+      ? <label>Порядок сортировки<input name="sortOrder" type="number" required defaultValue={category?.sortOrder ?? 0} /></label>
       : <label>Обложка · PNG или JPEG до 4096 × 4096<input required type="file" accept="image/png,image/jpeg" name="image" /></label>}
-    <button className="primary">Создать {game ? "категорию" : "игру"}</button>
+    <button className="primary">{category ? "Сохранить" : game ? "Создать категорию" : "Создать игру"}</button>
   </form>;
 }
 
@@ -40,6 +43,7 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
   const [revision, reload] = useState(0);
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
+  const [editing, edit] = useState(null);
   const [remove, confirm] = useState(null);
   function navigate(next) {
     warn("");
@@ -56,11 +60,11 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
     return () => { live = false; };
   }, [game, revision]);
 
-  async function submit(path, data) {
+  async function submit(path, data, method) {
     wait(true);
     warn("");
     try {
-      const result = await admin(path, data);
+      const result = await admin(path, data, method);
       if (path.startsWith("game/")) {
         select(result);
         if (data) changed(result);
@@ -78,7 +82,7 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
     } finally { wait(false); }
   }
 
-  const titles = { manage: "Управление играми", create: "Новая игра", add: "Новая категория", details: game?.name };
+  const titles = { edit: "Изменить категорию", manage: "Управление играми", create: "Новая игра", add: "Новая категория", details: game?.name };
   return <Modal title={titles[view]} close={close} busy={busy}>
     <fieldset disabled={busy}>
       {view === "manage" && <>
@@ -91,8 +95,8 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
           <button className="secondary">Открыть игру</button>
         </form>
       </>}
-      {(view === "create" || view === "add") && <>
-        <CreateForm game={game} submit={submit} />
+      {(view === "create" || view === "add" || view === "edit") && <>
+        <CreateForm game={game} category={view === "edit" ? editing : null} submit={submit} />
         <button onClick={() => navigate(game ? "details" : "manage")}>Назад</button>
       </>}
       {view === "details" && <>
@@ -119,6 +123,7 @@ function GameDialog({ initial, canEdit, close, changed, expired }) {
             ? <button onClick={() => reload(n => n + 1)}>Загрузить категории ещё раз</button>
             : categories.length ? <div>{categories.map(c =>
                 <div className="category" key={c.id}><Layers />{c.name}
+                  {canEdit && <button aria-label={"Изменить " + c.name} onClick={() => { edit(c); navigate("edit"); }}><Pencil /></button>}
                   {canEdit && <button aria-label={"Удалить " + c.name} onClick={() => confirm(c)}><Trash2 /></button>}
                 </div>)}</div> : <p>У этой игры пока нет категорий.</p>}
         </>}
@@ -198,7 +203,8 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
       setMe(false);
     }
     route.leave(next?.mode === "seller");
-    const path = next?.mode === "seller" ? sellerUrl(next.username)
+    const path = next?.mode === "orders" ? "/me/orders"
+      : next?.mode === "seller" ? sellerUrl(next.username)
       : next?.game ? gameUrl(next.game, next.categorySlug) : "/";
     if (location.pathname !== path) history.pushState(null, "", path);
     navigate(next);
@@ -210,7 +216,8 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     if (!user) return openAccount("login", "Войдите, чтобы разместить объявление.");
     sell(true);
   }
-  const board = me || missingGame ? null : !home ? destination : !filtering && games?.length ? { game: games[0] } : null;
+  const viewingOrders = !me && destination?.mode === "orders";
+  const board = me || viewingOrders || missingGame ? null : !home ? destination : !filtering && games?.length ? { game: games[0] } : null;
   return <div className="market">
     {paymentReturn && <Modal title="Пополнение баланса" close={() => {
       history.replaceState(null, "", "/");
@@ -228,6 +235,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
       </label>
       <div className="dock">
         <button aria-current={home && !selling} onClick={() => { visit(null); refresh(); }}><LayoutGrid />Игры</button>
+        {user && <button aria-current={viewingOrders} onClick={() => visit({mode:"orders"})}><ReceiptText />Заказы</button>}
         {user && <button aria-current={!me && destination?.mode === "mine"} onClick={() => visit({mode:"mine"})}><Layers />Мои объявления</button>}
         <button className="sell" aria-current={selling} onClick={startSale}><CirclePlus />Продать</button>
         {canEdit && <button aria-current={!me && destination?.mode === "admin"} onClick={() => visit({mode:"admin"})}><ShieldCheck />Модерация</button>}
@@ -237,6 +245,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     </div></header>
     {me && user && renderProfile({
       sell: startSale,
+      orders: () => visit({mode:"orders"}),
       mine: () => visit({mode:"mine"}),
       manage: () => open({}),
       moderate: () => visit({mode:"admin"}),
@@ -275,6 +284,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
       <Gamepad2 />{lookupError || "Загрузка игры…"}
       {lookupError && <><button onClick={refresh}>Повторить</button><button onClick={() => visit(null)}>Каталог игр</button></>}
     </div>}
+    {viewingOrders && <Orders user={user} openAccount={openAccount} notice={destination.notice} />}
     {board && <Listings key={(home ? "home-" : "page-") + (board.mode === "seller" ? sellerUrl(board.username) : board.mode || gameUrl(board.game, board.categorySlug))} {...board}
       startSale={startSale} openProduct={route.open} embedded={home} user={user} navigate={visit} openAccount={openAccount} manage={game => open({ game })}
       revision={revision} />}

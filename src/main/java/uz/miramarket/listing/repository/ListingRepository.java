@@ -43,7 +43,7 @@ UPDATE Listing l
 SET l.version = l.version + 1,
 l.quantity = l.quantity - :quantity,
 l.status = CASE
-WHEN l.quantity = :quantity THEN ListingStatus.OUT_OF_STOCK
+WHEN l.quantity = :quantity THEN uz.miramarket.listing.domain.ListingStatus.OUT_OF_STOCK
 ELSE l.status
 END
 WHERE l.id = :listingId

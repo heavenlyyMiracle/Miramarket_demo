@@ -18,7 +18,6 @@ import uz.miramarket.catalog.game.exception.GameNotFoundException;
 import uz.miramarket.catalog.game.repository.GameRepository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -55,7 +54,7 @@ public class CategoryService {
     }
 
     private CategoryResponse toResponse(Category c) {
-        return new CategoryResponse(c.getId(), c.getName(), c.getSlug());
+        return new CategoryResponse(c.getId(), c.getName(), c.getSlug(), c.getSortOrder());
     }
 
     @Transactional
@@ -70,13 +69,11 @@ public class CategoryService {
     @CacheEvict(cacheNames = "cacheCategory",  allEntries = true)
     public void update(Long categoryId, CategoryUpdateRequest request) {
 
-        Optional<Category> optional = categoryRepository.findById(categoryId);
-
-        optional.ifPresent(category -> {
-            category.setName(request.name());
-            category.setSortOrder(request.sortOrder());
-        });
-
+        Category category = categoryRepository.findById(categoryId)
+                .filter(Category::isActive)
+                .orElseThrow(() -> new CategoryNotFoundException("CATEGORY_NOT_FOUND"));
+        category.setName(request.name());
+        category.setSortOrder(request.sortOrder());
     }
 
 }

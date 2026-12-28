@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Link2, Check, ChevronLeft, ChevronRight, ImageOff, Package, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { admin, catalog, listingPhoto, listings } from "./api";
+import Checkout from "./Checkout";
 import { Cover, Modal } from "./MarketUI";
 import "./listings.css";
 import { follow, gameUrl, sellerUrl } from "./catalogRoute";
@@ -338,8 +339,7 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
             {owner && !["BLOCKED","DELETED","REJECTED"].includes(item.status) &&
               <button className="primary" onClick={() => show("edit")}><Pencil />Изменить</button>}
             {!owner && item.status === "ACTIVE" && <div className="checkout">
-              <button className="primary" disabled>Купить</button>
-              <p>Оформление заказов пока недоступно</p>
+              <button className="primary" disabled={item.quantity < 1} onClick={() => show("buy")}>Купить</button>
             </div>}
             {(owner || reviewer) && item.status !== "DELETED" &&
               <button className="danger" onClick={() => show("delete")}><Trash2 />Удалить</button>}
@@ -359,7 +359,10 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
           <div className="description">{item.description}</div>
           <p>Объявление № {item.id} · {new Date(item.createdAt).toLocaleDateString("ru-RU")}</p>
         </div>
-        {action && <ListingDialog item={item} view={action} changed={changed} close={() => show(null)} expired={expired} />}
+        {action === "buy" && <Checkout item={item} close={() => show(null)} expired={expired}
+          openOrders={() => navigate({mode:"orders"})}
+          purchased={order => navigate({mode:"orders", notice:"Заказ №" + order.id + " оплачен на сумму " + price(order.totalPrice)})} />}
+        {action && action !== "buy" && <ListingDialog item={item} view={action} changed={changed} close={() => show(null)} expired={expired} />}
       </div>}
   </div>;
 }

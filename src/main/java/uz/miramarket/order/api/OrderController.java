@@ -27,6 +27,11 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request, authentication));
     }
 
+    @GetMapping("/sales-summary")
+    public SalesSummary salesSummary(Authentication authentication) {
+        return orderService.getSalesSummary(authentication);
+    }
+
     @GetMapping("/mine")
     public ResponseEntity<PageResponse<OrderResponse>> getMine(
             @RequestParam String side,

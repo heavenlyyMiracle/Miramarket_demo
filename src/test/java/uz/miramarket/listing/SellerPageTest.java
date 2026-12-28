@@ -25,7 +25,7 @@ class SellerPageTest {
     void onlyActiveSellerAndPublicFields() throws Exception {
         var users = mock(UserRepository.class);
         var listings = mock(ListingRepository.class);
-        var service = new ListingService(listings, new UserService(users, null), null, null);
+        var service = new ListingService(listings, new UserService(users, null, listings), null, null);
         var mvc = MockMvcBuilders.standaloneSetup(new ListingController(service))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
         var seller = User.builder().username("tester").email("private@example.org").status(Status.ACTIVE).build();
