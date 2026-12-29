@@ -1,0 +1,116 @@
+.order-chat-link,.chat-older { color:var(--blue); font-size:14px; padding:10px 0 }
+.market dialog:has(.order-chat) { width:min(620px,95%); margin:auto }
+.market dialog:has(.order-chat) > .line { margin-bottom:8px }
+.order-chat { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; overflow-wrap:anywhere }
+.chat-error { display:grid; justify-items:center; gap:12px; padding:22px; text-align:center; background:var(--bg); border-radius:16px }
+.order-chat svg { flex:none }
+.chat-scroll { height:clamp(150px,43dvh,520px); padding:14px; background:var(--bg); border-radius:16px; overflow:auto; overscroll-behavior:contain }
+.chat-older { margin:0 auto 10px }
+.chat-empty,.chat-scroll > [role=status] { height:100%; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; text-align:center; color:var(--muted) }
+.chat-scroll [role=log] { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.chat-event { justify-self:center; display:flex; align-items:center; justify-content:center; gap:8px; text-align:center; font-size:13px; font-weight:600; padding:8px 12px; background:var(--panel); border-radius:14px }
+.chat-event svg { color:var(--blue) }
+.chat-event time { color:var(--muted); font-size:11px; white-space:nowrap }
+.chat-bubble { justify-self:start; max-width:85%; border-radius:15px 15px 15px 3px; padding:10px 14px; background:var(--surface) }
+.chat-bubble[data-own=true] { justify-self:end; border-radius:15px 15px 3px 15px; background:#1d509b }
+.chat-bubble p { color:inherit; white-space:pre-wrap }
+.chat-bubble .line { font-size:12px; color:#c3cee3; margin-bottom:4px; flex-wrap:wrap; gap:4px 12px }
+.chat-bubble[data-own=true] .line { color:#d4e7ff }
+.market .order-chat form { grid-template-columns:minmax(0,1fr) 48px; align-items:center; gap:10px }
+.market .order-chat textarea { margin:0; max-height:20dvh; min-height:52px }
+.order-chat .primary { margin:0; height:48px }
+.order-chat .primary svg { margin:0 }
+.order-chat button:disabled { cursor:default }
+@media(max-width:520px) {
+  .market dialog:has(.order-chat) { padding:14px }
+  .order-chat { gap:8px }
+  .chat-scroll { padding:9px; height:clamp(130px,40dvh,420px) }
+  .chat-bubble { max-width:95% }
+  .chat-event { flex-direction:column; gap:4px }
+  .order-chat .order-meta { font-size:12px }
+}
+
+.market:has(.inbox) { padding-bottom:24px }
+.wrap.inbox { display:grid; grid-template-rows:minmax(0,1fr); margin-top:26px; background:var(--panel); border:1px solid var(--edge); overflow:hidden }
+.inbox { grid-template-columns:minmax(295px,32%) minmax(0,1fr); height:calc(100dvh - 132px); min-height:435px; border-radius:22px }
+.chat-list,.chat-panel,.chat-panel .order-chat { display:flex; flex-direction:column; min-width:0; min-height:0 }
+.chat-list { border-right:1px solid var(--edge); padding:20px 12px 12px; gap:14px }
+.chat-list > .line,.chat-list > .lookup { margin:0 8px }
+.chat-list h1 { font-size:26px }
+.chat-list > .line button,.chat-back { color:var(--muted); padding:8px; border-radius:10px }
+.chat-list > .line button:hover,.chat-back:hover { background:var(--surface); color:var(--blue) }
+.chat-list .lookup { flex:none; padding:0 12px; border-radius:12px; order:0 }
+.chat-list .lookup input { font-size:14px; height:42px }
+.chat-rows { flex:1; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
+.chat-rows > p { text-align:center; padding:18px; font-size:14px }
+.chat-row { padding:14px 10px; border-radius:14px; width:100%; text-align:left; gap:12px; justify-content:flex-start }
+.chat-row:hover { background:var(--surface); color:inherit }
+.chat-row[aria-current=true] { background:#263c60; color:white }
+.chat-initial { flex:none; display:grid; place-items:center; background:hsl(var(--hue) 48% 30%); color:hsl(var(--hue) 85% 88%); width:44px; height:44px; font-size:18px; border-radius:50%; font-weight:800 }
+.chat-summary { display:grid; grid-template-columns:minmax(0,1fr); flex:1; gap:5px; min-width:0 }
+.chat-summary strong,.chat-summary > span:last-child,.chat-person h2 { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.chat-summary .line { gap:8px }
+.chat-summary time { font-size:11px; white-space:nowrap }
+.chat-summary time,.chat-summary > span:last-child { font-weight:500; color:var(--muted) }
+.chat-summary > span:last-child { font-size:13px }
+.chat-row[aria-current=true] .chat-summary span,.chat-row[aria-current=true] time { color:#ccdefa }
+.chat-row[aria-current=true] strong { color:white }
+.chat-panel { padding:20px 22px 14px; gap:14px }
+.chat-person { display:flex; align-items:center; gap:12px; min-width:0 }
+.market .chat-person h2 { font-size:19px; margin-bottom:2px }
+.chat-back { display:none }
+.chat-list .lookup svg { color:var(--blue); flex:none }
+.chat-panel .order-chat,.chat-panel .chat-scroll,.chat-panel > .chat-empty { flex:1; min-height:0 }
+.chat-panel .chat-scroll { height:auto; padding:18px; scrollbar-width:thin }
+.chat-panel .chat-scroll [role=log]:not(:empty) { min-height:100%; align-content:end }
+.chat-panel .chat-scroll:has(.chat-older) [role=log] { min-height:auto }
+.chat-panel .chat-bubble { max-width:80% }
+.chat-panel .order-chat textarea { resize:none; line-height:1.45 }
+.chat-panel .order-meta { font-size:12px }
+.chat-panel .chat-empty svg,.chat-panel .chat-empty button { color:var(--blue) }
+@media(max-width:850px) {
+  .market:has(.inbox) { padding-bottom:calc(82px + env(safe-area-inset-bottom)) }
+  .wrap.inbox { margin-top:14px; height:calc(100dvh - 166px - env(safe-area-inset-bottom)) }
+}
+@media(max-width:760px) {
+  .inbox { grid-template-columns:minmax(0,1fr); border-radius:16px; min-height:330px }
+  .inbox[data-open=true] .chat-list,.inbox[data-open=false] .chat-panel { display:none }
+  .market:has(.inbox) .mast .lookup { display:none }
+  .market:has(.inbox) .mast { justify-content:space-between }
+  .chat-list { border:none; padding:12px 8px 8px; gap:10px }
+  .chat-list h1 { font-size:23px }
+  .chat-back { display:flex }
+  .chat-panel { padding:12px; gap:10px }
+  .chat-panel .chat-scroll { padding:10px }
+  .chat-panel .chat-initial { width:38px; height:38px }
+  .chat-person { gap:8px }
+  .chat-panel .chat-bubble { max-width:94% }
+  .chat-panel .order-chat textarea { padding:10px; height:56px }
+  .chat-panel .order-meta span { visibility:hidden }
+}
+
+.chat-bubble[data-admin=true] { border:1px solid #367a66; background:#16382f }
+.chat-bubble[data-admin=true] strong { color:#77e1bf }
+.chat-action,.disputes { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.chat-action { padding:12px; background:var(--surface); border-radius:14px; font-size:14px }
+.chat-action strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.chat-action small { font-size:13px; color:#c3cee3 }
+.chat-action > div { display:flex; gap:8px; flex-wrap:wrap }
+.order-chat .chat-action button { flex:1 1 auto; width:auto; height:auto; min-height:40px; padding:9px 12px; font-size:14px; border-radius:11px }
+.chat-action .secondary { color:#ffb0ba; background:#452932 }
+.chat-action select,.disputes select { display:block; width:100%; padding:10px; border-radius:10px; border:1px solid var(--edge); font:inherit; color:inherit; background:var(--bg) }
+.admin-toggle { position:relative }
+.dispute-dot { position:absolute; right:-4px; top:-4px; background:#ff886a; width:13px; height:13px; border:2px solid var(--panel); border-radius:50% }
+.disputes .chat-scroll { height:clamp(160px,30dvh,340px) }
+.disputes button.order-summary { display:grid; justify-content:stretch; text-align:left; gap:4px; font-size:14px }
+.disputes .order-summary span { color:var(--muted); font-size:13px }
+.disputes summary { display:flex; align-items:center; gap:8px; cursor:pointer; color:var(--blue); padding:8px 0 }
+.disputes fieldset { gap:12px; min-width:0 }
+.disputes fieldset .primary { height:auto; min-height:48px; padding:10px; font-size:14px }
+@media(max-width:520px) {
+  .chat-action { gap:6px; padding:9px }
+  .order-chat .chat-action button { flex:1 1 40%; padding:6px; font-size:13px }
+  .chat-panel .chat-scroll:has(~ .chat-action) { min-height:80px }
+  .chat-panel:has(.chat-action) .order-meta { display:none }
+  .chat-panel:has(.chat-action) { overflow:auto }
+}

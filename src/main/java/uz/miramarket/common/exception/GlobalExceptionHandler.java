@@ -47,13 +47,14 @@ public class GlobalExceptionHandler {
                 .body(new ValidationErrorDTO("VALIDATION_ERROR", errors));
     }
 
-    @ExceptionHandler({ItemNotFoundException.class, OrderNotFoundException.class})
+    @ExceptionHandler({ItemNotFoundException.class, OrderNotFoundException.class, ChatNotFoundException.class})
     public ResponseEntity<ErrorResponseDTO> handleItemNotFoundException(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({ListingForbiddenException.class, OrderForbiddenException.class, SelfPurchaseException.class})
+    @ExceptionHandler({ListingForbiddenException.class, OrderForbiddenException.class,
+            ChatForbiddenException.class, SelfPurchaseException.class})
     public ResponseEntity<ErrorResponseDTO> handleForbidden(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);

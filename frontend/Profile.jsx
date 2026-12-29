@@ -1,13 +1,14 @@
 import Deposit from "./Deposit.jsx";
 import React, { useEffect, useState } from "react";
 import { account } from "./api";
-import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, ReceiptText, Layers, LogOut, Mail, MonitorOff, Plus, Settings2, ShieldCheck } from "lucide-react";
+import { money } from "./money.js";
+import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, ReceiptText, Layers, LogOut, Mail, MessagesSquare, MonitorOff, Plus, ShieldCheck } from "lucide-react";
 import Landscape from "./Landscape";
 import "./profile.css";
 
 function formatSum(value) {
   return Number.isFinite(value)
-    ? value.toLocaleString("ru-RU", { maximumFractionDigits: 2 }) + " сум"
+    ? money(value)
     : "—";
 }
 
@@ -49,7 +50,7 @@ function Setting({ icon: Icon, title, detail, onClick }) {
   </button>;
 }
 
-export default function Profile({ user, go, run, busy, message, sell, mine, orders, manage, moderate, children }) {
+export default function Profile({ user, go, run, busy, message, sell, mine, orders, chats, openAdmin, children }) {
   const [failed, fail] = useState(false);
   const [copied, feedback] = useState("");
   const [deposit, setDeposit] = useState(false);
@@ -86,6 +87,7 @@ export default function Profile({ user, go, run, busy, message, sell, mine, orde
           {!Number.isNaN(joined.getTime()) && <p><CalendarDays />На сайте с {joined.toLocaleDateString("ru-RU", {day:"numeric",month:"long",year:"numeric"})}</p>}
           <button className="primary" onClick={sell}><Plus />Продать</button>
           <button className="secondary" onClick={orders}><ReceiptText />Мои заказы</button>
+          <button className="secondary" onClick={chats}><MessagesSquare />Чаты</button>
           <button className="secondary" onClick={mine}><Layers />Мои объявления</button>
         </div>
       </div>
@@ -113,9 +115,7 @@ export default function Profile({ user, go, run, busy, message, sell, mine, orde
           <Setting icon={MonitorOff} title="Выйти на всех устройствах" onClick={() => go("logout-all-devices")} />
         </div>
         {admin && <div className="settings-panel">
-          <h2>Управление</h2>
-          <Setting icon={Settings2} title="Панель администратора" onClick={manage} />
-          <Setting icon={ShieldCheck} title="Модерация объявлений" onClick={moderate} />
+          <Setting icon={ShieldCheck} title="Меню администратора" onClick={openAdmin} />
         </div>}
         <button className="signout" onClick={() => run("logout")}><LogOut />Выйти</button>
       </div>

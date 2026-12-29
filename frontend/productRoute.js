@@ -42,14 +42,15 @@ export function useProductRoute() {
     set(currentProduct());
     window.scrollTo(0, 0);
   }
-  function leave(keepHistory = false) {
-    if (!product) return;
-    if (!keepHistory) history.replaceState(null, "", "/");
+  function leave() {
     set(null);
   }
   function back() {
     if (history.state?.context) history.back();
-    else leave();
+    else {
+      history.replaceState(null, "", "/");
+      leave();
+    }
   }
   return { product, open, back, leave };
 }

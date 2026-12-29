@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import Orders from "./Orders";
-import { Pencil, ReceiptText, CirclePlus, LayoutGrid, ShieldCheck, ChevronLeft, ChevronRight, Gamepad2, Layers, Plus, Search, Settings2, Trash2, User } from "lucide-react";
+import Chats from "./Chats";
+import Disputes, { useDisputes } from "./Disputes";
+import { MessagesSquare, Pencil, ReceiptText, CirclePlus, LayoutGrid, ShieldCheck, ChevronLeft, ChevronRight, Gamepad2, Layers, Plus, Search, Settings2, Trash2, User } from "lucide-react";
 import { admin, catalog } from "./api";
 import Listings, { ProductPage } from "./Listings";
-import { follow, gameUrl, sellerUrl } from "./catalogRoute";
+import { catalogPath, follow, gameUrl, sellerUrl } from "./catalogRoute";
 import { useProductRoute } from "./productRoute";
 import SaleDialog from "./SaleDialog";
 import Promos from "./Promos";
@@ -34,6 +36,25 @@ function CreateForm({ game, category, submit }) {
       : <label>Обложка · PNG или JPEG до 4096 × 4096<input required type="file" accept="image/png,image/jpeg" name="image" /></label>}
     <button className="primary">{category ? "Сохранить" : game ? "Создать категорию" : "Создать игру"}</button>
   </form>;
+}
+
+function AdminMenu({ game, open, moderate, pending }) {
+  return <Modal title="Меню администратора" close={() => open(null)}>
+    <div className="admin-menu">
+      <button onClick={() => open({disputes:true})}>
+        <MessagesSquare /><span>Споры по заказам<small>{pending ? "Есть открытые споры" : "Обращения покупателей"}</small></span><ChevronRight />
+      </button>
+      <button onClick={moderate}>
+        <ShieldCheck /><span>Модерация объявлений<small>Проверить, одобрить или отклонить</small></span><ChevronRight />
+      </button>
+      <button onClick={() => open({})}>
+        <Gamepad2 /><span>Управление играми<small>Добавить игру или найти её по ID</small></span><ChevronRight />
+      </button>
+      {game && <button onClick={() => open({game})}>
+        <Settings2 /><span>Настроить «{game.name}»<small>Категории и видимость игры</small></span><ChevronRight />
+      </button>}
+    </div>
+  </Modal>;
 }
 
 function GameDialog({ initial, canEdit, close, changed, expired }) {
@@ -142,6 +163,9 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
   })[location.pathname]);
   const canEdit = user?.role === "ROLE_ADMIN";
   const [modal, open] = useState(null);
+  const queue = useDisputes(canEdit, !!modal?.disputes);
+  const pending = !!queue.data?.maxPage;
+  const openAdmin = () => open({menu:true});
   const [me, setMe] = useState(() => location.pathname === "/me");
   useEffect(() => {
     function sync() {
@@ -162,6 +186,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
   }, [me, user, openAccount]);
   function showProfile() {
     if (!user) return openAccount("login");
+    route.leave();
     if (!me) history.pushState(null, "", "/me");
     setMe(true);
     openAccount("profile");
@@ -198,17 +223,23 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
   }, [page, revision, query, me, destination]);
   const games = result?.items;
   function visit(next) {
-    if (me) {
-      history.replaceState(null, "", "/");
-      setMe(false);
+    setMe(false);
+    route.leave();
+    const path = catalogPath(next);
+    const current = location.pathname + location.search;
+    if (destination?.chatOrderId && history.state?.ordersPath === path) return history.back();
+    if (current !== path) {
+      if (viewingChats && next?.mode === "chats" && destination.orderId) {
+        if (!next.orderId && history.state?.fromChats) return history.back();
+        history.replaceState(history.state, "", path);
+      }
+      else if (viewingChats && next?.mode === "chats") history.pushState({fromChats:true}, "", path);
+      else if (destination?.chatOrderId) history.replaceState(null, "", path);
+      else if (next?.chatOrderId && viewingOrders) history.pushState({ordersPath:current}, "", path);
+      else history.pushState(null, "", path);
     }
-    route.leave(next?.mode === "seller");
-    const path = next?.mode === "orders" ? "/me/orders"
-      : next?.mode === "seller" ? sellerUrl(next.username)
-      : next?.game ? gameUrl(next.game, next.categorySlug) : "/";
-    if (location.pathname !== path) history.pushState(null, "", path);
     navigate(next);
-    window.scrollTo(0, 0);
+    if (!(next?.chatOrderId && viewingOrders)) window.scrollTo(0, 0);
   }
   function refresh() { search(""); select(1); reload(n => n + 1); }
   const home = !me && !destination;
@@ -217,12 +248,21 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     sell(true);
   }
   const viewingOrders = !me && destination?.mode === "orders";
-  const board = me || viewingOrders || missingGame ? null : !home ? destination : !filtering && games?.length ? { game: games[0] } : null;
+  const viewingChats = !me && destination?.mode === "chats";
+  const board = me || viewingOrders || viewingChats || missingGame ? null : !home ? destination : !filtering && games?.length ? { game: games[0] } : null;
   return <div className="market">
     {paymentReturn && <Modal title="Пополнение баланса" close={() => {
       history.replaceState(null, "", "/");
       setPaymentReturn(null);
-    }}><p role="status">{paymentReturn}</p></Modal>}
+      navigate(null);
+    }}>
+      <p role="status">{paymentReturn}</p>
+      <button className="primary" onClick={() => {
+        history.replaceState(null, "", "/");
+        setPaymentReturn(null);
+        showProfile();
+      }}>{user ? "Открыть кошелёк" : "Войти"}</button>
+    </Modal>}
     <header><div className="wrap mast">
       <button className="logo" onClick={() => { visit(null); refresh(); }}><Gamepad2 />MiraMarket</button>
       <label className="lookup"><Search />
@@ -236,23 +276,28 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
       <div className="dock">
         <button aria-current={home && !selling} onClick={() => { visit(null); refresh(); }}><LayoutGrid />Игры</button>
         {user && <button aria-current={viewingOrders} onClick={() => visit({mode:"orders"})}><ReceiptText />Заказы</button>}
-        {user && <button aria-current={!me && destination?.mode === "mine"} onClick={() => visit({mode:"mine"})}><Layers />Мои объявления</button>}
+        {user && <button aria-current={viewingChats} onClick={() => visit({mode:"chats"})}><MessagesSquare />Чаты</button>}
+        {user && <button className="dock-listings" aria-label="Мои объявления" aria-current={!me && destination?.mode === "mine"} onClick={() => visit({mode:"mine"})}>
+          <Layers /><span>Мои объявления</span><span>Лоты</span>
+        </button>}
         <button className="sell" aria-current={selling} onClick={startSale}><CirclePlus />Продать</button>
-        {canEdit && <button aria-current={!me && destination?.mode === "admin"} onClick={() => visit({mode:"admin"})}><ShieldCheck />Модерация</button>}
         <button aria-current={me} onClick={showProfile}><User />{user ? "Профиль" : "Войти"}</button>
       </div>
-      {canEdit && <button className="config" aria-label="Управление" onClick={() => open({})}><Settings2 /></button>}
+      {canEdit && <button className="admin-toggle" aria-label="Меню администратора" aria-haspopup="dialog"
+        aria-expanded={!!modal?.menu} onClick={openAdmin}><ShieldCheck /><span>Админ</span>
+        {pending && <i className="dispute-dot" title="Есть открытые споры" />}</button>}
     </div></header>
     {me && user && renderProfile({
       sell: startSale,
       orders: () => visit({mode:"orders"}),
+      chats: () => visit({mode:"chats"}),
       mine: () => visit({mode:"mine"}),
-      manage: () => open({}),
-      moderate: () => visit({mode:"admin"}),
+      openAdmin,
     })}
     {!me && route.product && <ProductPage key={route.product.key} product={route.product} user={user} navigate={visit}
       back={route.back} openAccount={openAccount} changed={(action, text) => {
-        const target = action === "edit" ? {mode:"mine"} : destination;
+        const target = action === "edit" ? {mode:"mine"}
+          : route.product.source === "admin" ? {mode:"admin"} : destination;
         visit(target ? {...target, notice:text} : {mode:"mine", notice:text});
         reload(n => n + 1);
       }} />}
@@ -274,7 +319,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
         </a>)}</div> :
         <div className="empty"><Gamepad2 />
           {result === null ? "Загрузка игр…" : result === false ? "Не удалось загрузить каталог" : filtering ? "Игры не найдены" : "В каталоге пока нет игр"}
-          {result === false && <button onClick={refresh}>Повторить</button>}
+          {result === false && <button onClick={() => reload(n => n + 1)}>Повторить</button>}
           {canEdit && !filtering && result && <button onClick={() => open({})}>Добавить игру</button>}
         </div>}
       {!filtering && <Promos sell={startSale} user={user}
@@ -284,8 +329,14 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
       <Gamepad2 />{lookupError || "Загрузка игры…"}
       {lookupError && <><button onClick={refresh}>Повторить</button><button onClick={() => visit(null)}>Каталог игр</button></>}
     </div>}
-    {viewingOrders && <Orders user={user} openAccount={openAccount} notice={destination.notice} />}
-    {board && <Listings key={(home ? "home-" : "page-") + (board.mode === "seller" ? sellerUrl(board.username) : board.mode || gameUrl(board.game, board.categorySlug))} {...board}
+    {viewingChats && <Chats key={user?.id} user={user} orderId={destination.orderId} navigate={visit} openAccount={openAccount} />}
+    {viewingOrders && <Orders key={catalogPath({...destination, chatOrderId:null})} user={user} openAccount={openAccount} notice={destination.notice}
+      chatOrderId={destination.chatOrderId} chatOrder={destination.order}
+      side={destination.side} page={destination.page} navigate={visit} />}
+    {board?.mode === "admin" && user && !canEdit
+      ? <div className="wrap empty">Модерация доступна только администраторам.
+          <button onClick={() => visit(null)}>Каталог игр</button></div>
+      : board && <Listings key={(home ? "home-" : "page-") + (board.mode === "seller" ? sellerUrl(board.username) : board.mode || gameUrl(board.game, board.categorySlug))} {...board}
       startSale={startSale} openProduct={route.open} embedded={home} user={user} navigate={visit} openAccount={openAccount} manage={game => open({ game })}
       revision={revision} />}
     </div>
@@ -296,6 +347,9 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
         visit({mode:"mine", notice:text});
         reload(n => n + 1);
       }} />}
-    {modal && <GameDialog initial={modal.game} canEdit={canEdit} close={() => open(null)} changed={game => { refresh(); if (game?.active === false && game.id === destination?.game?.id) visit(null); }} expired={() => openAccount("expired")} />}
+    {canEdit && modal?.menu && <AdminMenu pending={pending} game={!me && !route.product && destination?.game} open={open}
+      moderate={() => { open(null); visit({mode:"admin"}); }} />}
+    {canEdit && modal?.disputes && <Disputes user={user} queue={queue} close={() => open(null)} expired={() => openAccount("expired")} />}
+    {canEdit && modal && !modal.menu && !modal.disputes && <GameDialog initial={modal.game} canEdit={canEdit} close={() => open(null)} changed={game => { refresh(); if (game?.active === false && game.id === destination?.game?.id) visit(null); }} expired={() => openAccount("expired")} />}
   </div>;
 }

@@ -186,11 +186,13 @@ function App() {
   const [destination, navigate] = useState(catalogDestination);
   useEffect(() => {
     function syncCatalog() {
-      if (productAddress()) return;
+      if (productAddress()) {
+        navigate(null);
+        return;
+      }
       const next = catalogDestination();
       navigate(current => {
         if (next?.gameSlug && current?.game?.slug === next.gameSlug) return {...next, game:current.game};
-        if (!next && ["mine","admin"].includes(current?.mode)) return current;
         return next;
       });
     }

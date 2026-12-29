@@ -1,11 +1,11 @@
 package uz.miramarket.order.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.resilience.annotation.Retryable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 import uz.miramarket.chat.domain.Chat;
 import uz.miramarket.chat.service.ChatService;
 import uz.miramarket.common.exception.*;
-import uz.miramarket.listing.api.ListingResponse;
 import uz.miramarket.listing.domain.Listing;
 import uz.miramarket.listing.domain.ListingStatus;
 import uz.miramarket.listing.exception.ListingForbiddenException;
@@ -21,6 +20,7 @@ import uz.miramarket.listing.exception.ListingNotFoundException;
 import uz.miramarket.listing.repository.ListingRepository;
 import uz.miramarket.listing.service.ListingService;
 import uz.miramarket.order.api.*;
+import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.Order;
 import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.repository.OrderRepository;
@@ -31,6 +31,7 @@ import uz.miramarket.wallet.service.WalletService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -70,8 +71,6 @@ public class OrderService {
             throw new ListingConflictException("Listing price changed");
         }
 
-        Chat chat = chatService.getOrCreate(buyer, seller);
-
         Wallet buyerWallet = walletService.getByUsername(authentication.getName());
 
         BigDecimal totalPrice = listing.getPrice().multiply(new BigDecimal(request.quantity()));
@@ -103,8 +102,13 @@ public class OrderService {
 
         frozenMoneyService.freeze(order);
 
+        Chat chat = chatService.recordPurchase(order);
+        return toResponse(order, chat);
+    }
 
-        return toResponse(order, chat.getId().toString());
+    public Order getById(Long orderId) {
+
+        return orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException("order not found"));
     }
 
     @Transactional(readOnly = true)
@@ -125,14 +129,28 @@ public class OrderService {
                 frozenMoneyService.getEarnedMoney(id), frozenMoneyService.getRefusedMoney(id));
     }
 
+    @Transactional(readOnly = true)
+    public List<ChatOrder> getChatOrders(Long id, Authentication authentication) {
+        Order order = getById(id);
+        User buyer = order.getBuyer();
+        User seller = order.getSeller();
+        if (buyer.getUsername().equals(authentication.getName())) {
+            return orderRepository.findChatOrders(buyer, seller);
+        }
+        if (seller.getUsername().equals(authentication.getName())) {
+            return orderRepository.findChatOrders(seller, buyer);
+        }
+        throw new OrderForbiddenException("Not an order participant");
+    }
+
     public OrderResponse getById(Long id, Authentication authentication) {
         throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
     }
 
     @Transactional
-    public OrderResponse deliver(Long id, Authentication authentication) {
+    public CreateOrderResponse deliver(Long id, Authentication authentication) {
 
-        Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException("Order not found"));
+        Order order = getById(id);
 
         if (!order.getSeller().getUsername().equals(authentication.getName())) {
             throw new OrderForbiddenException("You cant deliver this order");
@@ -144,14 +162,13 @@ public class OrderService {
 
         order.setStatus(OrderStatus.DELIVERED);
 
-        return toResponse(order);
+        Chat chat = chatService.recordDelivery(order);
+        return toResponse(order, chat);
     }
 
     @Transactional
-    public OrderResponse confirm(Long id, Authentication authentication) {
-
-
-        Order order = orderRepository.findById(id).orElseThrow(() -> new OrderNotFoundException("Order not found"));
+    public CreateOrderResponse confirm(Long id, Authentication authentication) {
+        Order order = getById(id);
 
         if (!order.getBuyer().getUsername().equals(authentication.getName())) {
             throw new OrderForbiddenException("You cant confirm this order");
@@ -165,24 +182,60 @@ public class OrderService {
 
         frozenMoneyService.scheduleRelease(order);
 
+        Chat chat = chatService.recordConfirmation(order);
+        return toResponse(order, chat);
+    }
 
+    @Transactional
+    public OrderResponse dispute(Long id, DisputeRequest request, Authentication authentication) {
+        Order order = getById(id);
+        if (!order.getBuyer().getUsername().equals(authentication.getName())) {
+            throw new OrderForbiddenException("Only the buyer can report non-delivery");
+        }
+        if (order.getStatus() != OrderStatus.DELIVERED) {
+            throw new OrderStatusConflictException("Only delivered orders can be disputed");
+        }
+        order.setStatus(OrderStatus.DISPUTED);
+        order.setDisputeReason(request.reason().strip());
+        chatService.recordDispute(order);
         return toResponse(order);
     }
 
-    public OrderResponse dispute(Long id, DisputeRequest request, Authentication authentication) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public Page<OrderResponse> getByStatus(String status, Pageable pageable, Authentication authentication) {
+        if (!OrderStatus.DISPUTED.name().equals(status)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected DISPUTED");
+        }
+        return orderRepository.findForReview(OrderStatus.DISPUTED, authentication.getName(), pageable)
+                .map(this::toResponse);
     }
 
-    public Page<OrderResponse> getByStatus(String status, Pageable pageable) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
-    }
-
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public OrderResponse resolve(Long id, ResolveDisputeRequest request, Authentication authentication) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        Order order = getById(id);
+        if (order.getBuyer().getUsername().equals(authentication.getName())
+                || order.getSeller().getUsername().equals(authentication.getName())) {
+            throw new OrderForbiddenException("Cannot review your own order");
+        }
+        if (order.getStatus() != OrderStatus.DISPUTED) {
+            throw new OrderStatusConflictException("No open dispute");
+        }
+        order.setResolution(request.resolution().strip());
+        if (request.decision() == DisputeDecision.CANCEL) {
+            order.setStatus(OrderStatus.CANCELLED);
+            frozenMoneyService.refund(id);
+        } else {
+            order.setStatus(OrderStatus.COMPLETED);
+            frozenMoneyService.scheduleRelease(order);
+        }
+        chatService.recordResolution(order, userService.getByUsername(authentication.getName()));
+        return toResponse(order);
     }
 
-    private CreateOrderResponse toResponse(Order order, String chatId) {
-        return new CreateOrderResponse(toResponse(order), chatId);
+    private CreateOrderResponse toResponse(Order order, Chat chat) {
+        return new CreateOrderResponse(toResponse(order), chat.getId().toString());
     }
 
     private OrderResponse toResponse(Order order) {
@@ -199,8 +252,8 @@ public class OrderService {
                 order.getQuantity(),
                 order.getTotalPrice(),
                 order.getStatus(),
-                null,
-                null,
+                order.getDisputeReason(),
+                order.getResolution(),
                 order.getCreatedAt(),
                 order.getUpdatedAt()
         );

@@ -6,12 +6,14 @@ import uz.miramarket.common.exception.FrozenMoneyNotFoundException;
 import uz.miramarket.order.domain.FrozenMoney;
 import uz.miramarket.order.domain.FrozenMoneyStatus;
 import uz.miramarket.order.domain.Order;
+import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.repository.FrozenMoneyRepository;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.wallet.domain.Wallet;
 import uz.miramarket.wallet.service.WalletService;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,6 +23,20 @@ class FrozenMoneyServiceTest {
     private final FrozenMoneyRepository repository = mock(FrozenMoneyRepository.class);
     private final WalletService wallets = mock(WalletService.class);
     private final FrozenMoneyService service = new FrozenMoneyService(repository, wallets);
+
+    @Test
+    void cannotReleaseDuringDisputeOrBeforeScheduledDate() {
+        var order = Order.builder().status(OrderStatus.DISPUTED).build();
+        var funds = FrozenMoney.builder().order(order).status(FrozenMoneyStatus.HELD)
+                .releaseAt(Instant.now().minusSeconds(60)).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(funds));
+        assertThrows(FrozenMoneyConflictException.class, () -> service.release(1L));
+        order.setStatus(OrderStatus.COMPLETED);
+        funds.setReleaseAt(Instant.now().plusSeconds(60));
+        assertThrows(FrozenMoneyConflictException.class, () -> service.release(1L));
+        assertEquals(FrozenMoneyStatus.HELD, funds.getStatus());
+        verifyNoInteractions(wallets);
+    }
 
     @Test
     void refundsFullAmountToBuyerOnlyOnce() {

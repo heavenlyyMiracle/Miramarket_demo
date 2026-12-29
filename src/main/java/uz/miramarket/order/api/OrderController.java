@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.*;
 import uz.miramarket.common.api.PageResponse;
 import uz.miramarket.order.service.OrderService;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor
@@ -50,12 +52,17 @@ public class OrderController {
     }
 
     @PostMapping("/{id}/deliver")
-    public ResponseEntity<OrderResponse> deliver(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<CreateOrderResponse> deliver(@PathVariable Long id, Authentication authentication) {
         return ResponseEntity.ok(orderService.deliver(id, authentication));
     }
 
+    @GetMapping("/{id}/chat-orders")
+    public List<ChatOrder> chatOrders(@PathVariable Long id, Authentication authentication) {
+        return orderService.getChatOrders(id, authentication);
+    }
+
     @PostMapping("/{id}/confirm")
-    public ResponseEntity<OrderResponse> confirm(@PathVariable Long id, Authentication authentication) {
+    public ResponseEntity<CreateOrderResponse> confirm(@PathVariable Long id, Authentication authentication) {
         return ResponseEntity.ok(orderService.confirm(id, authentication));
     }
 

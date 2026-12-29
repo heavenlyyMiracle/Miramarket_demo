@@ -20,12 +20,12 @@ public class AdminOrderController {
 
     @GetMapping
     public ResponseEntity<PageResponse<OrderResponse>> getByStatus(
-            @RequestParam String status,
+            @RequestParam String status, Authentication authentication,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
     ) {
         return ResponseEntity.ok(
-                PageResponse.from(orderService.getByStatus(status, PageRequest.of(page - 1, size)))
+                PageResponse.from(orderService.getByStatus(status, PageRequest.of(page - 1, size), authentication))
         );
     }
 

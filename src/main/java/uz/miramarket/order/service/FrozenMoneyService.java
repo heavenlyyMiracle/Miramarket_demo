@@ -62,6 +62,10 @@ public class FrozenMoneyService {
         }
 
         Order order = fm.getOrder();
+        if (order.getStatus() != OrderStatus.COMPLETED || fm.getReleaseAt() == null
+                || fm.getReleaseAt().isAfter(Instant.now())) {
+            throw new FrozenMoneyConflictException("Funds are not due for release");
+        }
 
         BigDecimal amount = fm.getAmount().subtract(order.getCommissionAmount());
 

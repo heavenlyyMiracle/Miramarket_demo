@@ -68,6 +68,12 @@ public class Order {
     @Builder.Default
     private OrderStatus status = OrderStatus.IN_PROGRESS;
 
+    @Column(length = 2000)
+    private String disputeReason;
+
+    @Column(length = 2000)
+    private String resolution;
+
     @Version
     private Long version;
 

@@ -36,6 +36,7 @@ public class Message {
     @Enumerated(EnumType.STRING)
     private MessageType type;
 
+    @Column(length = 4000, nullable = false)
     private String text;
 
     @CreationTimestamp

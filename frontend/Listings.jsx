@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Link2, Check, ChevronLeft, ChevronRight, ImageOff, Package, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { admin, catalog, listingPhoto, listings } from "./api";
 import Checkout from "./Checkout";
+import { money as price } from "./money.js";
 import { Cover, Modal } from "./MarketUI";
 import "./listings.css";
 import { follow, gameUrl, sellerUrl } from "./catalogRoute";
@@ -11,7 +12,7 @@ const labels = {
   IN_MODERATION: "На модерации", ACTIVE: "Активно", OUT_OF_STOCK: "Нет в наличии",
   INACTIVE: "Неактивно", REJECTED: "Отклонено", BLOCKED: "Заблокировано", DELETED: "Удалено",
 };
-const price = value => value.toLocaleString("ru-RU") + " сум";
+
 const errorText = e => ({
   400: "Проверьте поля формы и формат фотографий.",
   403: "Нет доступа к этому действию.",
@@ -78,7 +79,7 @@ function Editor({ item, submit }) {
 
   function save(e) {
     e.preventDefault();
-    if (item && !changed) return;
+    if (invalid || length < 100 || (item && !changed)) return;
     const data = new FormData(e.currentTarget);
     const values = readValues(data);
     if (values.title.length < 3) return warn("Введите хотя бы три символа в названии.");
@@ -177,7 +178,7 @@ export default function Listings({ openProduct, embedded, startSale, game, categ
     return () => { live = false; };
   }, [game, revision, reload]);
   useEffect(() => {
-    if (!user || (game && !category)) return;
+    if (!user || (game && !category) || (mode === "admin" && !reviewer)) return;
     let live = true;
     set(null);
     const params = "page=" + page + "&size=12";
@@ -205,7 +206,7 @@ export default function Listings({ openProduct, embedded, startSale, game, categ
         {mode === "seller" && <div className="seller-icon">
           {result?.seller?.avatar ? <img src={result.seller.avatar} alt="" /> : username[0].toUpperCase()}
         </div>}
-        {mode === "seller" ? <div><h1>@{username}</h1>
+        {mode === "seller" ? <div><h1>{username}</h1>
           {result?.seller?.createdAt && <p className="seller-date">На сайте с {new Date(result.seller.createdAt).toLocaleDateString("ru-RU")}</p>}
         </div> : <h1>{embedded ? "Объявления · " + game.name : game?.name || (mode === "mine" ? "Мои объявления" : "Модерация")}</h1>}
       </div>
@@ -229,7 +230,7 @@ export default function Listings({ openProduct, embedded, startSale, game, categ
         {result?.error && <button onClick={() => refresh(n => n + 1)}>Повторить</button>}</div>
       : <>
         <div className="offers">{result.items.map(item => <a key={item.id} href={productUrl(item)} onClick={e => openProduct(e, item, {
-          trail: mode === "seller" ? "@" + username : game ? game.name + " / " + category.name : mode === "mine" ? "Мои объявления" : "Модерация",
+          trail: mode === "seller" ? username : game ? game.name + " / " + category.name : mode === "mine" ? "Мои объявления" : "Модерация",
           source: mode, status, page, active: item.status === "ACTIVE"
         })}>
           <div className="offer-photo"><Photo key={item.images[0]} url={item.images[0]} alt="" />
@@ -237,7 +238,7 @@ export default function Listings({ openProduct, embedded, startSale, game, categ
           <div className="offer-info">
             <strong className="amount">{price(item.price)}</strong>
             <b>{item.title}</b>
-            <div className="line"><span><i>{item.sellerUsername[0]}</i>@{item.sellerUsername}</span>{item.quantity} шт.</div>
+            <div className="line"><span><i>{item.sellerUsername[0]}</i>{item.sellerUsername}</span>{item.quantity} шт.</div>
           </div>
         </a>)}</div>
         {result.maxPage > 1 && <div className="pager">
@@ -291,6 +292,7 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
     if (!user) return;
     let live = true;
     warn("");
+    set(null);
     loadProduct(product).then(data => {
       if (!live) return;
       set(data);
@@ -339,7 +341,9 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
             {owner && !["BLOCKED","DELETED","REJECTED"].includes(item.status) &&
               <button className="primary" onClick={() => show("edit")}><Pencil />Изменить</button>}
             {!owner && item.status === "ACTIVE" && <div className="checkout">
-              <button className="primary" disabled={item.quantity < 1} onClick={() => show("buy")}>Купить</button>
+              <button className="primary" disabled={item.quantity < 1} onClick={() => show("buy")}>
+                {item.quantity < 1 ? "Нет в наличии" : "Купить"}
+              </button>
             </div>}
             {(owner || reviewer) && item.status !== "DELETED" &&
               <button className="danger" onClick={() => show("delete")}><Trash2 />Удалить</button>}
@@ -350,7 +354,7 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
             navigate({mode:"seller", username:item.sellerUsername});
           }}>
             <span>{item.sellerUsername[0]}</span>
-            <div><p>Продавец</p><b>@{item.sellerUsername}</b></div>
+            <div><p>Продавец</p><b>{item.sellerUsername}</b></div>
             <ChevronRight />
           </a>
         </div>
@@ -360,8 +364,10 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
           <p>Объявление № {item.id} · {new Date(item.createdAt).toLocaleDateString("ru-RU")}</p>
         </div>
         {action === "buy" && <Checkout item={item} close={() => show(null)} expired={expired}
+          reload={() => { show(null); retry(n => n + 1); }}
           openOrders={() => navigate({mode:"orders"})}
-          purchased={order => navigate({mode:"orders", notice:"Заказ №" + order.id + " оплачен на сумму " + price(order.totalPrice)})} />}
+          purchased={order => navigate({mode:"orders", chatOrderId:order.id, order,
+            notice:"Заказ №" + order.id + " оплачен на сумму " + price(order.totalPrice)})} />}
         {action && action !== "buy" && <ListingDialog item={item} view={action} changed={changed} close={() => show(null)} expired={expired} />}
       </div>}
   </div>;

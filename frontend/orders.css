@@ -44,3 +44,15 @@
   .order-totals b { margin:0; font-size:15px }
   .order-tabs button { padding:10px }
 }
+.order-amounts { display:grid; gap:6px }
+.order-amounts strong { font-size:21px }
+.order-amounts .line + .line,.order-state small { font-size:13px; color:var(--muted) }
+.order-state small { text-align:right }
+.order-state [data-state=DELIVERED] { color:#ffcb7b; background:#ffae251a }
+.order-state [data-state=DISPUTED],.order-state [data-state=CANCELLED] { color:#ff96a2; background:#fa688219 }
+.order-form button:disabled { cursor:not-allowed }
+.order-form .secondary { min-height:44px }
+@media(max-width:760px) {
+  .order-state small { text-align:left }
+  .order-state { border-top:1px solid var(--edge); padding-top:12px }
+}

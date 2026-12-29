@@ -70,3 +70,42 @@ test("invalid codes and throttling leave the user signed out", async t => {
   await assert.rejects(verifyEmailCode("test@example.org", "123456"), { status: 401 });
   assert.equal(hasSession(), false);
 });
+
+test("a delayed 401 cannot replay a purchase under a different login", async t => {
+  t.after(clear);
+  let login = 0;
+  let resolveFirst;
+  const first = new Promise(resolve => { resolveFirst = resolve; });
+  const purchases = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.endsWith("/login")) return Response.json({ accessToken:"user-" + ++login, refreshToken:"r" });
+    purchases.push(options.headers.Authorization);
+    return purchases.length === 1 ? first : Response.json({});
+  });
+  await googleLogin();
+  const pending = authorized("/orders", {listingId:1, quantity:2});
+  clear();
+  await googleLogin();
+  resolveFirst(new Response(null, {status:401}));
+  await assert.rejects(pending, /session changed/);
+  assert.deepEqual(purchases, ["Bearer user-1"]);
+  assert.equal(hasSession(), true);
+});
+
+test("parallel requests reuse one refresh within the same login", async t => {
+  t.after(clear);
+  let refreshes = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.endsWith("/login")) return Response.json({ accessToken:"old", refreshToken:"r" });
+    if (url.endsWith("/refresh")) {
+      refreshes++;
+      return Response.json({ accessToken:"fresh", refreshToken:"r2" });
+    }
+    if (options.headers.Authorization === "Bearer old") return new Response(null, {status:401});
+    return Response.json(options.headers.Authorization);
+  });
+  await googleLogin();
+  assert.deepEqual(await Promise.all([authorized("/user/me"), authorized("/wallet/balance")]),
+    ["Bearer fresh", "Bearer fresh"]);
+  assert.equal(refreshes, 1);
+});

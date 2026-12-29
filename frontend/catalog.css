@@ -13,9 +13,17 @@
 .lookup:focus-within { outline:2px solid var(--blue) }
 .dock { gap:22px }
 .dock button { flex-direction:column; font-size:12px; gap:5px; font-weight:650; color:var(--muted) }
-.dock svg,.config svg { width:23px; height:23px }
+.dock svg { width:23px; height:23px }
 .dock button:hover,.dock .sell,.dock [aria-current=true] { color:var(--blue) }
-.config { color:var(--muted) }
+.admin-toggle { color:#a4c7ff; background:#223351; padding:10px 12px; border:1px solid #334c72; border-radius:13px; font-size:13px; flex:none }
+.admin-toggle svg { width:20px; height:20px }
+.admin-toggle:hover,.admin-toggle[aria-expanded=true] { background:#27426e; color:white }
+.admin-menu { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+.admin-menu button { display:grid; grid-template-columns:24px minmax(0,1fr) 18px; gap:14px; padding:16px; border-radius:14px; text-align:left; background:var(--surface) }
+.admin-menu button:hover { background:#293852; color:white }
+.admin-menu svg { color:var(--blue) }
+.admin-menu svg:last-child { width:18px; color:var(--muted) }
+.admin-menu small { display:block; font-weight:500; margin-top:4px; color:var(--muted); font-size:13px }
 .secondary,.tools button { border-radius:12px; padding:0 16px; height:40px; background:var(--surface); color:var(--blue); font-size:14px }
 .secondary:hover,.tools button:hover { background:#313743 }
 .shelf { padding-top:28px }
@@ -71,7 +79,7 @@
   .mast { flex-wrap:wrap; padding:12px 0; gap:12px }
   .logo { font-size:20px }
   .logo svg { width:31px; height:31px; padding:4px }
-  .config { margin-left:auto }
+  .admin-toggle { margin-left:auto }
   .lookup { order:3; flex-basis:100% }
   .lookup input { height:40px; font-size:16px }
   .games,.promos { display:flex; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; padding:4px 0 }
@@ -89,4 +97,27 @@
 @media(max-width:520px) {
   .dock button { flex:1; font-size:clamp(9px,2.5vw,11px); line-height:1.15 }
   .dock { align-items:flex-start }
+}
+body:has(dialog[open]) { overflow:hidden }
+.market dialog { overscroll-behavior:contain; max-height:90dvh }
+.market dialog > .line button { min-width:36px; min-height:36px }
+.market button:focus-visible,.market a:focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+@media(max-width:520px) {
+  .dock button { min-height:48px; justify-content:flex-start; font-size:11px }
+  .dock button[aria-current=true] svg { stroke-width:2.6 }
+}
+@media(min-width:851px) and (max-width:1080px) {
+  .mast,.dock { gap:12px }
+  .dock button { font-size:11px }
+}
+.dock-listings span:last-child { display:none }
+@media(max-width:560px), (min-width:851px) and (max-width:1000px) {
+  .dock-listings span:first-of-type { display:none }
+  .dock-listings span:last-child { display:inline }
+}
+@media(min-width:851px) and (max-width:1000px) {
+  .admin-toggle span { display:none }
+}
+@media(max-width:360px) {
+  .dock button { font-size:10px }
 }

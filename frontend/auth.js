@@ -14,8 +14,10 @@ function readSession() {
 }
 
 let tokens = readSession();
-let refreshing;
-function saveSession(next) {
+// Token rotation keeps the same login. Signing out or in starts a new one.
+let login = {};
+function saveSession(next, rotation = false) {
+  if (!rotation) login = {};
   tokens = next;
   try {
     if (next) sessionStorage.setItem(sessionKey, JSON.stringify(next));
@@ -76,28 +78,31 @@ export function clear() {
 async function refreshSession(current) {
   try {
     const next = await send("/auth/refresh", { refreshToken: current.refreshToken });
-    if (tokens !== current) throw new Error("expired");
-    saveSession(next);
+    if (tokens !== current) throw new Error("session changed");
+    saveSession(next, true);
     return next;
   } catch (error) {
     if (![400, 401, 403].includes(error.status)) throw error;
-    if (tokens === current) clear();
+    if (tokens !== current) throw new Error("session changed");
+    clear();
     throw new Error("expired");
   }
 }
 
 export async function authorized(path, data, method, image, headers) {
   const current = tokens;
+  const started = login;
   if (!current) throw new Error("expired");
   try {
     return await send(path, data, current.accessToken, method, image, headers);
   } catch (e) {
     if (e.status !== 401) throw e;
-    if (tokens === current) {
-      refreshing ??= refreshSession(current).finally(() => (refreshing = null));
-      await refreshing;
+    if (started === login && tokens === current) {
+      started.refreshing ??= refreshSession(current).finally(() => { started.refreshing = null; });
+      await started.refreshing;
     }
     if (!tokens) throw new Error("expired");
+    if (started !== login) throw new Error("session changed");
     return send(path, data, tokens.accessToken, method, image, headers);
   }
 }
