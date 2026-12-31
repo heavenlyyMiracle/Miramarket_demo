@@ -1,7 +1,6 @@
 package uz.miramarket.common.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.boot.web.error.Error;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -20,9 +19,12 @@ import uz.miramarket.listing.exception.ListingForbiddenException;
 import uz.miramarket.listing.exception.ListingModerationException;
 import uz.miramarket.payment.exception.IdempotencyConflictException;
 import uz.miramarket.payment.exception.PaymentConflictException;
+import uz.miramarket.payment.exception.PaymentNotFoundException;
+import uz.miramarket.payment.exception.PaymentProviderException;
 import uz.miramarket.user.exception.AvatarException;
 import uz.miramarket.user.exception.AvatarNotFoundException;
 import uz.miramarket.user.exception.InvalidAvatarException;
+import uz.miramarket.wallet.exception.WalletNotFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -47,21 +49,26 @@ public class GlobalExceptionHandler {
                 .body(new ValidationErrorDTO("VALIDATION_ERROR", errors));
     }
 
-    @ExceptionHandler({ItemNotFoundException.class, OrderNotFoundException.class, ChatNotFoundException.class})
+    @ExceptionHandler({ItemNotFoundException.class, OrderNotFoundException.class, ChatNotFoundException.class,
+            FrozenMoneyNotFoundException.class, WalletNotFoundException.class, PaymentNotFoundException.class,
+            ImageNotFoundException.class, AvatarNotFoundException.class})
     public ResponseEntity<ErrorResponseDTO> handleItemNotFoundException(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
     @ExceptionHandler({ListingForbiddenException.class, OrderForbiddenException.class,
-            ChatForbiddenException.class, SelfPurchaseException.class})
+            ChatForbiddenException.class, ReviewForbiddenException.class, SelfPurchaseException.class,
+            SelfChatException.class, UserBlockedException.class})
     public ResponseEntity<ErrorResponseDTO> handleForbidden(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
     @ExceptionHandler({ListingModerationException.class, ListingConflictException.class,
-            OrderAlreadyDeliveredException.class, OrderStatusConflictException.class, FrozenMoneyConflictException.class})
+            OrderAlreadyDeliveredException.class, OrderStatusConflictException.class, FrozenMoneyConflictException.class,
+            ReviewAlreadyExistsException.class, UsernameOrEmailTakenException.class, SlugAlreadyTakenException.class,
+            IdempotencyConflictException.class, PaymentConflictException.class, InsufficientBalanceException.class})
     public ResponseEntity<ErrorResponseDTO> handleConflict(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
@@ -73,28 +80,21 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.UNAUTHORIZED, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({UsernameOrEmailTakenException.class, SlugAlreadyTakenException.class})
-    public ResponseEntity<ErrorResponseDTO> handleTaken(
+    @ExceptionHandler({InvalidAvatarException.class, InvalidImageException.class, InvalidOrderStatusException.class})
+    public ResponseEntity<ErrorResponseDTO> handleBadRequest(
             RuntimeException ex, HttpServletRequest request) {
-        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(UserBlockedException.class)
-    public ResponseEntity<ErrorResponseDTO> handleUserBlocked(
-            UserBlockedException ex, HttpServletRequest request) {
-        return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    @ExceptionHandler(ChatCreationConflictException.class)
+    public ResponseEntity<ErrorResponseDTO> handleChatCreationConflict(HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "Chat creation conflict", request);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponseDTO> handleOptimisticLock(
             ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, "Resource was modified concurrently", request);
-    }
-
-    public ResponseEntity<ErrorResponseDTO> error(
-            HttpStatus status, String message, HttpServletRequest request) {
-        return ResponseEntity.status(status)
-                .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
 
     @ExceptionHandler({MissingServletRequestPartException.class, HttpMessageNotReadableException.class})
@@ -107,35 +107,24 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONTENT_TOO_LARGE, "Upload too large", request);
     }
 
-    @ExceptionHandler(InvalidAvatarException.class)
-    public ResponseEntity<ErrorResponseDTO> handleInvalidAvatar(InvalidAvatarException e, HttpServletRequest request) {
-        return error(HttpStatus.BAD_REQUEST, e.getMessage(), request);
-    }
-
     @ExceptionHandler(AvatarException.class)
     public ResponseEntity<ErrorResponseDTO> handleAvatarException(AvatarException e, HttpServletRequest request) {
         return error(HttpStatus.INTERNAL_SERVER_ERROR, e.getMessage(), request);
     }
 
-    @ExceptionHandler(AvatarNotFoundException.class)
-    public ResponseEntity<ErrorResponseDTO> handleAvatarNotFoundException(AvatarNotFoundException e, HttpServletRequest request) {
-        return error(HttpStatus.NOT_FOUND, e.getMessage(), request);
+    @ExceptionHandler(ImageStorageException.class)
+    public ResponseEntity<ErrorResponseDTO> handleImageStorage(HttpServletRequest request) {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to save image", request);
     }
 
-    @ExceptionHandler({IdempotencyConflictException.class, PaymentConflictException.class })
-    public ResponseEntity<ErrorResponseDTO> handleIdempotencyConflictException(RuntimeException e,  HttpServletRequest request) {
-
-        ErrorResponseDTO dto = new ErrorResponseDTO(409, e.getMessage(), request.getRequestURI());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);
+    @ExceptionHandler(PaymentProviderException.class)
+    public ResponseEntity<ErrorResponseDTO> handlePaymentProvider(HttpServletRequest request) {
+        return error(HttpStatus.BAD_GATEWAY, "Payment provider error", request);
     }
 
-
-    @ExceptionHandler(InsufficientBalanceException.class)
-    public ResponseEntity<ErrorResponseDTO> handleInsufficientBalanceException(InsufficientBalanceException e, HttpServletRequest request) {
-        ErrorResponseDTO dto = new ErrorResponseDTO(409, e.getMessage(), request.getRequestURI());
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(dto);
+    private ResponseEntity<ErrorResponseDTO> error(
+            HttpStatus status, String message, HttpServletRequest request) {
+        return ResponseEntity.status(status)
+                .body(new ErrorResponseDTO(status.value(), message, request.getRequestURI()));
     }
-
-
-
 }

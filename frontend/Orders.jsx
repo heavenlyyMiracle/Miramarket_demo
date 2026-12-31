@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, MessageCircle, Package, RefreshCw, ShoppingBag, Store } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MessageCircle, Package, RefreshCw, ShoppingBag, Star, Store } from "lucide-react";
 import OrderChat from "./OrderChat";
+import { ReviewDialog, Stars } from "./Reviews";
 import { orders } from "./api";
 import { Modal } from "./MarketUI";
 import { money } from "./money.js";
@@ -28,14 +29,15 @@ function SalesSummary({ revision }) {
   </div>;
 }
 
-function OrderRow({ order, selling, select, openChat }) {
+function OrderRow({ order, selling, select, openChat, review, showReviews }) {
   const actionable = selling ? order.status === "IN_PROGRESS" : order.status === "DELIVERED";
   const date = new Date(order.createdAt).toLocaleString("ru-RU", { dateStyle:"medium", timeStyle:"short" });
   return <div className="order-row">
     <div>
       <div className="order-meta">№{order.id} · {date}</div>
       <h2>{order.title}</h2>
-      <p>{selling ? "Покупатель " + order.buyerUsername : "Продавец " + order.sellerUsername}</p>
+      {selling ? <p>Покупатель {order.buyerUsername}</p> :
+        <p>Продавец <button className="review-link" onClick={showReviews}>{order.sellerUsername}</button></p>}
       <button className="order-chat-link" onClick={() => openChat(order)}>
         <MessageCircle size={17} />{selling ? "Чат с покупателем" : "Чат с продавцом"}
       </button>
@@ -47,6 +49,10 @@ function OrderRow({ order, selling, select, openChat }) {
     </div>
     <div className="order-state">
       <span data-state={order.status}>{labels[order.status] || order.status}</span>
+      {order.reviewRating ? <button className="order-rating" onClick={showReviews}>
+        {selling ? "Оценка покупателя" : "Ваша оценка"} <Stars rating={order.reviewRating} />
+      </button> : !selling && order.status === "COMPLETED" &&
+        <button className="secondary" onClick={review}><Star size={17} />Оставить отзыв</button>}
       {!selling && order.status === "IN_PROGRESS" && <small>Ожидайте передачи товара</small>}
       {selling && order.status === "DELIVERED" && <small>Ожидаем подтверждения покупателя</small>}
       {actionable && <button className="primary" onClick={() => select(order)}>
@@ -62,6 +68,7 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
   const [result, set] = useState(null);
   const [revision, refresh] = useState(0);
   const [selected, select] = useState(null);
+  const [reviewOrder, review] = useState(null);
   const [busy, wait] = useState(false);
   const [message, note] = useState(notice);
   const [error, warn] = useState("");
@@ -126,12 +133,20 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
           : <button onClick={() => navigate(selling ? {mode:"mine"} : null)}>
             {selling ? "Мои объявления" : "Перейти в каталог"}</button>}
       </div>
-      : result.items.map(order => <OrderRow key={order.id} order={order} selling={selling} select={select} openChat={openChat} />)}
+      : result.items.map(order => <OrderRow key={order.id} order={order} selling={selling} select={select} openChat={openChat}
+        review={() => review(order)} showReviews={() => navigate({mode:"seller", username:order.sellerUsername, reviews:true})} />)}
     {result?.maxPage > 1 && result.items.length > 0 && <div className="tools">
       <button aria-label="Назад" disabled={page === 1} onClick={() => turn(page - 1)}><ChevronLeft /></button>
       {page} / {result.maxPage}
       <button aria-label="Далее" disabled={page >= result.maxPage} onClick={() => turn(page + 1)}><ChevronRight /></button>
     </div>}
+    {reviewOrder && <ReviewDialog order={reviewOrder} close={() => review(null)} expired={() => openAccount("expired")}
+      reload={() => { review(null); note(""); refresh(n => n + 1); }}
+      published={({rating}) => {
+        set(current => ({...current, items:current.items.map(o => o.id === reviewOrder.id ? {...o, reviewRating:rating} : o)}));
+        note("Отзыв по заказу №" + reviewOrder.id + " опубликован.");
+        review(null);
+      }} />}
     {chatOrderId && <OrderChat key={chatOrderId} orderId={chatOrderId} user={user}
       order={chatOrder || result?.items?.find(o => o.id === chatOrderId)}
       onOrderChange={() => refresh(n => n + 1)}

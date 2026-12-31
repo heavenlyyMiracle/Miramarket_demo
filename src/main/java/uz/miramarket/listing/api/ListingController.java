@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -19,6 +20,23 @@ import uz.miramarket.listing.service.ListingService;
 public class ListingController {
 
     private final ListingService listingService;
+
+    public enum FeedOrder { NEWEST, PRICE_ASC, PRICE_DESC }
+
+    @GetMapping("/feed")
+    public PageResponse<FeedItem> feed(
+            @RequestParam(defaultValue = "NEWEST") FeedOrder order,
+            @RequestParam(defaultValue = "1") @Min(1) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+    ) {
+        Sort newest = Sort.by(Sort.Direction.DESC, "id");
+        Sort sort = switch (order) {
+            case NEWEST -> newest;
+            case PRICE_ASC -> Sort.by("price").and(newest);
+            case PRICE_DESC -> Sort.by(Sort.Direction.DESC, "price").and(newest);
+        };
+        return PageResponse.from(listingService.getFeed(PageRequest.of(page - 1, size, sort)));
+    }
 
     @GetMapping
     public ResponseEntity<PageResponse<ListingResponse>> getByCategory(

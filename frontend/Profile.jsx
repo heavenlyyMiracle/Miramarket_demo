@@ -4,6 +4,7 @@ import { account } from "./api";
 import { money } from "./money.js";
 import { RefreshCw, Wallet, CalendarDays, Camera, Check, ChevronRight, Copy, ReceiptText, Layers, LogOut, Mail, MessagesSquare, MonitorOff, Plus, ShieldCheck } from "lucide-react";
 import Landscape from "./Landscape";
+import { SellerRating } from "./Reviews";
 import "./profile.css";
 
 function formatSum(value) {
@@ -50,7 +51,7 @@ function Setting({ icon: Icon, title, detail, onClick }) {
   </button>;
 }
 
-export default function Profile({ user, go, run, busy, message, sell, mine, orders, chats, openAdmin, children }) {
+export default function Profile({ user, go, run, busy, message, sell, mine, orders, chats, reviews, openAdmin, children }) {
   const [failed, fail] = useState(false);
   const [copied, feedback] = useState("");
   const [deposit, setDeposit] = useState(false);
@@ -83,6 +84,7 @@ export default function Profile({ user, go, run, busy, message, sell, mine, orde
             <span><Camera /></span>
           </button>
           <h2>{user.username}</h2>
+          <button onClick={reviews} title="Отзывы обо мне"><SellerRating sellerId={user.id} /></button>
           {admin && <span className="role"><ShieldCheck />Администратор</span>}
           {!Number.isNaN(joined.getTime()) && <p><CalendarDays />На сайте с {joined.toLocaleDateString("ru-RU", {day:"numeric",month:"long",year:"numeric"})}</p>}
           <button className="primary" onClick={sell}><Plus />Продать</button>

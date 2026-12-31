@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Link2, Check, ChevronLeft, ChevronRight, ImageOff, Package, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
 import { admin, catalog, listingPhoto, listings } from "./api";
 import Checkout from "./Checkout";
+import { ProductReviews, ReviewPage, SellerRating } from "./Reviews";
 import { money as price } from "./money.js";
 import { Cover, Modal } from "./MarketUI";
 import "./listings.css";
@@ -21,7 +22,7 @@ const errorText = e => ({
   413: "Фотографии слишком большие для загрузки.",
 }[e.status] || "Не удалось выполнить запрос. Попробуйте ещё раз.");
 
-function Photo({ url, alt }) {
+export function Photo({ url, alt }) {
   const [src, set] = useState(null);
   useEffect(() => {
     if (!url) return;
@@ -158,7 +159,7 @@ export function ListingDialog({ item, view = "create", close, changed, expired, 
   </Modal>;
 }
 
-export default function Listings({ openProduct, embedded, startSale, game, categorySlug, mode, username, user, navigate, openAccount, manage, revision, notice }) {
+export default function Listings({ openProduct, startSale, game, categorySlug, mode, username, reviews, user, navigate, openAccount, manage, revision, notice }) {
   const [categories, setCategories] = useState(null);
   const [status, filter] = useState("IN_MODERATION");
   const [page, turn] = useState(1);
@@ -198,17 +199,24 @@ export default function Listings({ openProduct, embedded, startSale, game, categ
     return () => { live = false; };
   }, [user, mode, username, status, category?.id, page, reload, revision]);
   useEffect(() => { note(notice); }, [notice]);
+  if (reviews && user && result?.seller) {
+    return <ReviewPage seller={result.seller} navigate={navigate} openProduct={openProduct} expired={expired} />;
+  }
+  if (reviews && user && !result) return <div className="review-loading" role="status">Загружаем отзывы…</div>;
   return <div className="wrap board">
-    {!embedded && <button className="back" onClick={() => navigate(null)}><ArrowLeft />Каталог игр</button>}
+    <button className="back" onClick={() => navigate(null)}><ArrowLeft />Каталог игр</button>
     <div className="line board-title">
       <div>
-        {game && !embedded && <div className="game-icon"><Cover game={game} /></div>}
+        {game && <div className="game-icon"><Cover game={game} /></div>}
         {mode === "seller" && <div className="seller-icon">
           {result?.seller?.avatar ? <img src={result.seller.avatar} alt="" /> : username[0].toUpperCase()}
         </div>}
         {mode === "seller" ? <div><h1>{username}</h1>
+          {result?.seller && <button className="seller-reviews-link" onClick={() => navigate({mode, username, reviews:true})}>
+            <SellerRating sellerId={result.seller.sellerId} /><ChevronRight />
+          </button>}
           {result?.seller?.createdAt && <p className="seller-date">На сайте с {new Date(result.seller.createdAt).toLocaleDateString("ru-RU")}</p>}
-        </div> : <h1>{embedded ? "Объявления · " + game.name : game?.name || (mode === "mine" ? "Мои объявления" : "Модерация")}</h1>}
+        </div> : <h1>{game?.name || (mode === "mine" ? "Мои объявления" : "Модерация")}</h1>}
       </div>
       <div>
         {game && reviewer && <button className="secondary" onClick={() => manage(game)}><Settings2 />Настроить</button>}
@@ -354,7 +362,7 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
             navigate({mode:"seller", username:item.sellerUsername});
           }}>
             <span>{item.sellerUsername[0]}</span>
-            <div><p>Продавец</p><b>{item.sellerUsername}</b></div>
+            <div><p>Продавец</p><b>{item.sellerUsername}</b><SellerRating sellerId={item.sellerId} /></div>
             <ChevronRight />
           </a>
         </div>
@@ -363,6 +371,7 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
           <div className="description">{item.description}</div>
           <p>Объявление № {item.id} · {new Date(item.createdAt).toLocaleDateString("ru-RU")}</p>
         </div>
+        <ProductReviews item={item} navigate={navigate} expired={expired} />
         {action === "buy" && <Checkout item={item} close={() => show(null)} expired={expired}
           reload={() => { show(null); retry(n => n + 1); }}
           openOrders={() => navigate({mode:"orders"})}

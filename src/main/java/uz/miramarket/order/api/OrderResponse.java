@@ -20,5 +20,6 @@ public record OrderResponse(
         String disputeReason,
         String resolution,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        Integer reviewRating
 ) {}

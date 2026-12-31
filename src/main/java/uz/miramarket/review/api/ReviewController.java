@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -30,14 +31,22 @@ public class ReviewController {
         );
     }
 
+    @GetMapping("/users/{userId}/rating")
+    public SellerRatingResponse getRating(@PathVariable String userId) {
+        return reviewService.getSellerRating(userId);
+    }
+
     @GetMapping("/users/{userId}/reviews")
     public ResponseEntity<PageResponse<ReviewResponse>> getBySeller(
             @PathVariable String userId,
+            @RequestParam(required = false) @Min(1) @Max(5) Integer rating,
+            @RequestParam(defaultValue = "false") boolean withText,
+            @RequestParam(defaultValue = "false") boolean oldestFirst,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        return ResponseEntity.ok(
-                PageResponse.from(reviewService.getBySeller(userId, PageRequest.of(page - 1, size)))
-        );
+        var sort = Sort.by(oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC, "id");
+        var reviews = reviewService.getBySeller(userId, rating, withText, PageRequest.of(page - 1, size, sort));
+        return ResponseEntity.ok(PageResponse.from(reviews));
     }
 }

@@ -2,14 +2,14 @@ package uz.miramarket.review.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import uz.miramarket.common.exception.OrderStatusConflictException;
 import uz.miramarket.common.exception.ReviewAlreadyExistsException;
 import uz.miramarket.common.exception.ReviewForbiddenException;
+import uz.miramarket.listing.domain.Listing;
+import uz.miramarket.listing.domain.ListingStatus;
 import uz.miramarket.order.domain.Order;
 import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.service.OrderService;
@@ -71,11 +71,8 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ReviewResponse> getBySeller(String userId, Pageable pageable) {
-
-        Page<Review> reviews = reviewRepository.findBySellerId(userId, pageable);
-
-        return reviews.map(this::toResponse);
+    public Page<ReviewResponse> getBySeller(String userId, Integer rating, boolean withText, Pageable pageable) {
+        return reviewRepository.findForSeller(userId, rating, withText, pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +82,7 @@ public class ReviewService {
 
 
     private ReviewResponse toResponse(Review review) {
+        String avatar = review.getAuthor().getAvatar();
         return new ReviewResponse(
                 review.getId(),
                 review.getAuthor().getId(),
@@ -92,9 +90,17 @@ public class ReviewService {
                 review.getSeller().getId(),
                 review.getRating(),
                 review.getText(),
-                review.getCreatedAt()
+                review.getCreatedAt(),
+                avatar == null ? null : "/api/avatars/" + avatar,
+                visibleProduct(review.getOrder().getListing())
         );
     }
 
-
+    private ReviewResponse.Product visibleProduct(Listing listing) {
+        if (listing.getStatus() != ListingStatus.ACTIVE) return null;
+        var category = listing.getCategory();
+        if (category == null || !category.isActive() || !category.getGame().isActive()) return null;
+        return new ReviewResponse.Product(listing.getId(), listing.getTitle(), listing.getPrice(),
+                listing.getSlug(), category.getGame().getSlug(), category.getSlug());
+    }
 }

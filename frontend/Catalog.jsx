@@ -9,7 +9,9 @@ import { catalogPath, follow, gameUrl, sellerUrl } from "./catalogRoute";
 import { useProductRoute } from "./productRoute";
 import SaleDialog from "./SaleDialog";
 import Promos from "./Promos";
+import { BrowseGames, HomeFeed } from "./Home";
 import "./catalog.css";
+import "./home.css";
 
 import { Cover, Modal } from "./MarketUI";
 
@@ -198,6 +200,8 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
   const [result, setResult] = useState(null);
   const [query, search] = useState("");
   const filtering = !!query.trim();
+  const [expanded, expand] = useState(false);
+  const fullCatalog = filtering || expanded;
   const missingGame = destination?.gameSlug && !destination.game ? destination.gameSlug : null;
   const [lookupError, fail] = useState(null);
   useEffect(() => {
@@ -215,12 +219,12 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     setResult(null);
     const timer = setTimeout(() => {
       const path = filtering ? "/search?game=" + encodeURIComponent(query.trim()) + "&" : "?";
-      catalog(path + "page=" + page + "&size=12")
+      catalog(path + "page=" + page + "&size=" + (fullCatalog ? 36 : 12))
         .then(data => { if (live) setResult(data); })
         .catch(() => { if (live) setResult(false); });
     }, filtering ? 250 : 0);
     return () => { live = false; clearTimeout(timer); };
-  }, [page, revision, query, me, destination]);
+  }, [page, revision, query, me, destination, fullCatalog]);
   const games = result?.items;
   function visit(next) {
     setMe(false);
@@ -241,7 +245,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     navigate(next);
     if (!(next?.chatOrderId && viewingOrders)) window.scrollTo(0, 0);
   }
-  function refresh() { search(""); select(1); reload(n => n + 1); }
+  function refresh() { expand(false); search(""); select(1); reload(n => n + 1); }
   const home = !me && !destination;
   function startSale() {
     if (!user) return openAccount("login", "Войдите, чтобы разместить объявление.");
@@ -249,7 +253,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
   }
   const viewingOrders = !me && destination?.mode === "orders";
   const viewingChats = !me && destination?.mode === "chats";
-  const board = me || viewingOrders || viewingChats || missingGame ? null : !home ? destination : !filtering && games?.length ? { game: games[0] } : null;
+  const board = me || viewingOrders || viewingChats || missingGame ? null : destination;
   return <div className="market">
     {paymentReturn && <Modal title="Пополнение баланса" close={() => {
       history.replaceState(null, "", "/");
@@ -263,24 +267,25 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
         showProfile();
       }}>{user ? "Открыть кошелёк" : "Войти"}</button>
     </Modal>}
-    <header><div className="wrap mast">
+    <header className={home && !route.product ? "home-header" : ""}><div className="wrap mast">
       <button className="logo" onClick={() => { visit(null); refresh(); }}><Gamepad2 />MiraMarket</button>
       <label className="lookup"><Search />
         <input aria-label="Поиск игр" type="search" placeholder="Поиск игр и приложений"
           value={home && !route.product ? query : ""} onChange={e => {
             if (!home || route.product) visit(null);
             search(e.target.value);
+            window.scrollTo(0, 0);
             select(1);
           }} />
       </label>
       <div className="dock">
-        <button aria-current={home && !selling} onClick={() => { visit(null); refresh(); }}><LayoutGrid />Игры</button>
-        {user && <button aria-current={viewingOrders} onClick={() => visit({mode:"orders"})}><ReceiptText />Заказы</button>}
-        {user && <button aria-current={viewingChats} onClick={() => visit({mode:"chats"})}><MessagesSquare />Чаты</button>}
+        <button aria-current={home && !route.product && !selling} onClick={() => { visit(null); refresh(); }}><LayoutGrid />Игры</button>
+        <button aria-current={viewingOrders} onClick={() => user ? visit({mode:"orders"}) : openAccount("login")}><ReceiptText />Заказы</button>
+        <button className="sell" aria-current={selling} onClick={startSale}><CirclePlus />Продать</button>
+        <button aria-current={viewingChats} onClick={() => user ? visit({mode:"chats"}) : openAccount("login")}><MessagesSquare />Чаты</button>
         {user && <button className="dock-listings" aria-label="Мои объявления" aria-current={!me && destination?.mode === "mine"} onClick={() => visit({mode:"mine"})}>
           <Layers /><span>Мои объявления</span><span>Лоты</span>
         </button>}
-        <button className="sell" aria-current={selling} onClick={startSale}><CirclePlus />Продать</button>
         <button aria-current={me} onClick={showProfile}><User />{user ? "Профиль" : "Войти"}</button>
       </div>
       {canEdit && <button className="admin-toggle" aria-label="Меню администратора" aria-haspopup="dialog"
@@ -292,6 +297,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
       orders: () => visit({mode:"orders"}),
       chats: () => visit({mode:"chats"}),
       mine: () => visit({mode:"mine"}),
+      reviews: () => visit({mode:"seller", username:user.username, reviews:true}),
       openAdmin,
     })}
     {!me && route.product && <ProductPage key={route.product.key} product={route.product} user={user} navigate={visit}
@@ -302,17 +308,13 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
         reload(n => n + 1);
       }} />}
     <div hidden={!!route.product}>
-    {home && <div className="wrap shelf">
+    {home && (!route.product || route.product.trail) && <div className="wrap shelf">
       <div className="line heading">
-        <h2>{filtering ? "Результаты поиска" : "Игры и приложения"}</h2>
-        {result?.maxPage > 1 &&
-          <div className="tools">
-            <button aria-label="Назад" disabled={page === 1} onClick={() => select(page - 1)}><ChevronLeft /></button>
-            {page} / {result.maxPage}
-            <button aria-label="Далее" disabled={page >= result.maxPage} onClick={() => select(page + 1)}><ChevronRight /></button>
-          </div>}
+        <h2>{filtering ? "Результаты поиска" : expanded ? "Все игры и приложения" : "Игры и приложения"}</h2>
+        {fullCatalog ? <button className="home-link" onClick={refresh}>На главную<ChevronRight /></button>
+          : !!games?.length && <button className="home-link" onClick={() => expand(true)}>Все игры<ChevronRight /></button>}
       </div>
-      {games?.length ? <div className="games">{games.map(g =>
+      {games?.length ? <div className={fullCatalog ? "games all-games" : "games"} key={fullCatalog ? "all" : "top"}>{games.map(g =>
         <a key={g.id} href={gameUrl(g)} onClick={e => follow(e, visit, g)}>
           <div className="cover"><Cover game={g} /></div>
           <span>{g.name}</span>
@@ -322,8 +324,18 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
           {result === false && <button onClick={() => reload(n => n + 1)}>Повторить</button>}
           {canEdit && !filtering && result && <button onClick={() => open({})}>Добавить игру</button>}
         </div>}
-      {!filtering && <Promos sell={startSale} user={user}
-        account={() => user ? visit({mode:"mine"}) : openAccount("login")} />}
+      {fullCatalog && result?.maxPage > 1 &&
+          <div className="tools">
+            <button aria-label="Назад" disabled={page === 1} onClick={() => { select(page - 1); window.scrollTo(0, 0); }}><ChevronLeft /></button>
+            {page} / {result.maxPage}
+            <button aria-label="Далее" disabled={page >= result.maxPage} onClick={() => { select(page + 1); window.scrollTo(0, 0); }}><ChevronRight /></button>
+          </div>}
+      {!fullCatalog && <>
+        <Promos sell={startSale} user={user}
+          account={() => user ? visit({mode:"mine"}) : openAccount("login")} />
+        {user ? <HomeFeed key={user.id + "-" + revision} openProduct={route.open} openAccount={openAccount} startSale={startSale} />
+          : !!games?.length && <BrowseGames games={games} visit={visit} login={() => openAccount("login")} />}
+      </>}
     </div>}
     {!me && missingGame && <div className="wrap empty">
       <Gamepad2 />{lookupError || "Загрузка игры…"}
@@ -336,8 +348,8 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     {board?.mode === "admin" && user && !canEdit
       ? <div className="wrap empty">Модерация доступна только администраторам.
           <button onClick={() => visit(null)}>Каталог игр</button></div>
-      : board && <Listings key={(home ? "home-" : "page-") + (board.mode === "seller" ? sellerUrl(board.username) : board.mode || gameUrl(board.game, board.categorySlug))} {...board}
-      startSale={startSale} openProduct={route.open} embedded={home} user={user} navigate={visit} openAccount={openAccount} manage={game => open({ game })}
+      : board && <Listings key={"page-" + (board.mode === "seller" ? sellerUrl(board.username) : board.mode || gameUrl(board.game, board.categorySlug))} {...board}
+      startSale={startSale} openProduct={route.open} user={user} navigate={visit} openAccount={openAccount} manage={game => open({ game })}
       revision={revision} />}
     </div>
     {children}

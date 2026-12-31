@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import uz.miramarket.listing.api.FeedItem;
 import uz.miramarket.listing.domain.Listing;
 import uz.miramarket.user.domain.User;
 
@@ -14,6 +15,17 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ListingRepository extends JpaRepository<Listing, Long> {
+    @Query("""
+            select new uz.miramarket.listing.api.FeedItem(
+                l.id, l.title, l.slug, l.price, photo, g.name, g.slug, g.imageUrl, c.slug,
+                s.username, s.avatar, (select avg(r.rating) from Review r where r.seller = s))
+            from Listing l join l.category c join c.game g join l.seller s
+            left join l.images photo on index(photo) = 0
+            where l.status = ACTIVE and l.quantity > 0 and s.status = ACTIVE
+              and c.active = true and g.active = true
+            """)
+    Page<FeedItem> findFeed(Pageable pageable);
+
     Page<Listing> findAllByCategoryIdAndStatus(Long categoryId, ListingStatus status, Pageable pageable);
 
     Optional<Listing> findByIdAndStatus(Long id, ListingStatus status);

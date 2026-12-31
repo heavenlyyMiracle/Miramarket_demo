@@ -27,7 +27,7 @@
 .order-row details p { white-space:pre-wrap; margin-top:8px }
 .order-price strong { font-size:18px }
 .order-state { display:grid; justify-items:end; gap:6px }
-.order-state span { border-radius:12px; padding:5px 12px; color:var(--blue); background:#428aff1c; font-size:13px; font-weight:700 }
+.order-state [data-state] { border-radius:12px; padding:5px 12px; color:var(--blue); background:#428aff1c; font-size:13px; font-weight:700 }
 .order-state [data-state=COMPLETED], .order-notice { background:#28cc951c; color:#64e0b1 }
 .order-state .primary { font-size:14px; height:42px; border-radius:12px }
 .order-notice,.order-totals div { padding:16px; border-radius:14px }

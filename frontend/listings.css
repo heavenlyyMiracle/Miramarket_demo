@@ -69,7 +69,7 @@
 .checkout p { text-align:center; font-size:13px; margin-top:10px }
 .checkout button:disabled { cursor:not-allowed }
 .seller { grid-template-columns:50px 1fr; align-items:center }
-.seller span { display:grid; place-items:center; background:#314f88; color:#bad6ff; width:50px; height:50px; font-size:24px; border-radius:50%; text-transform:uppercase }
+.seller>span { display:grid; place-items:center; background:#314f88; color:#bad6ff; width:50px; height:50px; font-size:24px; border-radius:50%; text-transform:uppercase }
 .seller p,.product-description p { font-size:13px }
 .product-description { grid-column:1; line-height:1.65 }
 .product-description h2 { font-size:22px }

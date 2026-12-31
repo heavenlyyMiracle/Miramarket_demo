@@ -12,6 +12,7 @@ import uz.miramarket.catalog.category.exception.CategoryNotFoundException;
 import uz.miramarket.catalog.category.repository.CategoryRepository;
 import uz.miramarket.common.api.PageResponse;
 import uz.miramarket.common.exception.ListingConflictException;
+import uz.miramarket.listing.api.FeedItem;
 import uz.miramarket.listing.api.ListingCreateRequest;
 import uz.miramarket.listing.api.ListingResponse;
 import uz.miramarket.listing.api.ListingUpdateRequest;
@@ -43,6 +44,11 @@ public class ListingService {
     private BigDecimal commissionRate;
 
     @Transactional(readOnly = true)
+    public Page<FeedItem> getFeed(Pageable pageable) {
+        return listingRepository.findFeed(pageable);
+    }
+
+    @Transactional(readOnly = true)
     public Page<ListingResponse> getByCategory(Long categoryId, Pageable pageable, ListingStatus listingStatus) {
 
         Page<Listing> allByCategoryIdAndStatus = listingRepository.findAllByCategoryIdAndStatus(categoryId, listingStatus, pageable);
@@ -66,7 +72,7 @@ public class ListingService {
         Page<ListingResponse> items = listingRepository
                 .findVisibleBySeller(seller, ListingStatus.ACTIVE, pageable)
                 .map(this::toResponse);
-        return new SellerPage(seller.getUsername(), avatar, seller.getCreatedAt(), PageResponse.from(items));
+        return new SellerPage(seller.getId(), seller.getUsername(), avatar, seller.getCreatedAt(), PageResponse.from(items));
     }
 
     @Transactional(readOnly = true)

@@ -15,7 +15,7 @@ function orderNumber(value) {
 }
 
 export function catalogPath(next) {
-  if (next?.mode === "seller") return sellerUrl(next.username);
+  if (next?.mode === "seller") return sellerUrl(next.username) + (next.reviews ? "?tab=reviews" : "");
   if (next?.mode === "chats") return sections.chats + (next.orderId ? "?order=" + next.orderId : "");
   if (next?.mode === "orders") {
     const params = new URLSearchParams();
@@ -46,7 +46,9 @@ export function catalogDestination(path = location.pathname, search = location.s
   const parts = path.replace(/^\/|\/$/g, "").split("/");
   if (parts[0] === "users" && parts.length === 2) {
     try {
-      return {mode:"seller", username:decodeURIComponent(parts[1].replace(/^@(?=\.{1,2}$)/, ""))};
+      const reviews = new URLSearchParams(search).get("tab") === "reviews";
+      return {mode:"seller", username:decodeURIComponent(parts[1].replace(/^@(?=\.{1,2}$)/, "")),
+        ...(reviews && {reviews:true})};
     } catch {
       return null;
     }

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
+import uz.miramarket.catalog.category.domain.Category;
+import uz.miramarket.catalog.game.domain.Game;
 import uz.miramarket.chat.api.MessageResponse;
 import uz.miramarket.chat.api.SendMessageRequest;
 import uz.miramarket.chat.domain.Chat;
@@ -57,6 +59,65 @@ class OrderFlowTest {
         var user = User.builder().username(name).email(name + "@example.org").build();
         em.persist(user);
         return user;
+    }
+
+    @Test
+    void buyerReviewAppearsOnCompletedPurchaseAndSellerPage(
+            @Autowired WebApplicationContext context, @Autowired JwtService jwt
+    ) throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var buyer = user();
+        var seller = user();
+        var token = "Bearer " + jwt.generateAccessToken(buyer);
+        var sellerUrl = "/api/users/" + seller.getId();
+        var price = new BigDecimal("5000.00");
+        em.persist(Wallet.builder().owner(buyer).balance(price).build());
+        var listing = Listing.builder().seller(seller).quantity(1).title("Item").description("Test")
+                .commissionRate(BigDecimal.TEN).price(price).status(ListingStatus.ACTIVE).build();
+        em.persist(listing);
+        var auth = new TestingAuthenticationToken(buyer.getUsername(), null);
+        var id = orders.create(new CreateOrderRequest(listing.getId(), 1, price), auth).order().id();
+        orders.deliver(id, new TestingAuthenticationToken(seller.getUsername(), null));
+        orders.confirm(id, auth);
+        em.flush();
+        em.clear();
+
+        mvc.perform(get(sellerUrl + "/rating").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewCount").value(0));
+        var url = "/api/orders/" + id + "/review";
+        mvc.perform(post(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":6}")).andExpect(status().isBadRequest());
+        mvc.perform(post(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":4,\"text\":\"Спасибо\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.rating").value(4));
+        em.flush();
+        em.clear();
+        mvc.perform(get("/api/orders/mine?side=buyer").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].reviewRating").value(4));
+        mvc.perform(get(sellerUrl + "/rating").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewCount").value(1))
+                .andExpect(jsonPath("$.averageRating").value(4.0));
+        mvc.perform(get(sellerUrl + "/reviews").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].authorUsername").value(buyer.getUsername()))
+                .andExpect(jsonPath("$.items[0].text").value("Спасибо"))
+                .andExpect(jsonPath("$.items[0].product").doesNotExist());
+        mvc.perform(get(sellerUrl + "/reviews?rating=5").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        var game = Game.builder().name("Game").slug(UUID.randomUUID().toString()).build();
+        em.persist(game);
+        var category = Category.builder().game(game).name("Category").slug("test").build();
+        em.persist(category);
+        var active = em.find(Listing.class, listing.getId());
+        active.setCategory(category);
+        active.setQuantity(1);
+        active.setStatus(ListingStatus.ACTIVE);
+        em.flush();
+        em.clear();
+        mvc.perform(get(sellerUrl + "/reviews?rating=4&withText=true&oldestFirst=true").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].product.id").value(listing.getId()))
+                .andExpect(jsonPath("$.items[0].product.title").value("Item"));
+        mvc.perform(post(url).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"rating\":5,\"text\":\"\"}")).andExpect(status().isConflict());
     }
 
     @Test

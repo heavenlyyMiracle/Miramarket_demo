@@ -24,6 +24,8 @@ import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.Order;
 import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.repository.OrderRepository;
+import uz.miramarket.review.domain.Review;
+import uz.miramarket.review.repository.ReviewRepository;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.user.service.UserService;
 import uz.miramarket.wallet.domain.Wallet;
@@ -32,6 +34,7 @@ import uz.miramarket.wallet.service.WalletService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -43,6 +46,7 @@ public class OrderService {
     private final UserService userService;
     private final WalletService walletService;
     private final OrderRepository orderRepository;
+    private final ReviewRepository reviewRepository;
     private final FrozenMoneyService frozenMoneyService;
 
     @Retryable(
@@ -119,7 +123,13 @@ public class OrderService {
             case "seller" -> orderRepository.findBySeller_UsernameOrderByIdDesc(username, pageable);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected buyer or seller");
         };
-        return orders.map(this::toResponse);
+        var completed = orders.stream().filter(order -> order.getStatus() == OrderStatus.COMPLETED)
+                .map(Order::getId).toList();
+        if (completed.isEmpty()) return orders.map(this::toResponse);
+
+        var ratings = reviewRepository.findByOrderIdIn(completed).stream()
+                .collect(Collectors.toMap(review -> review.getOrder().getId(), Review::getRating));
+        return orders.map(order -> toOrderResponse(order, ratings.get(order.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -239,6 +249,10 @@ public class OrderService {
     }
 
     private OrderResponse toResponse(Order order) {
+        return toOrderResponse(order, null);
+    }
+
+    private OrderResponse toOrderResponse(Order order, Integer reviewRating) {
         return new OrderResponse(
                 order.getId(),
                 order.getListing().getId(),
@@ -255,7 +269,8 @@ public class OrderService {
                 order.getDisputeReason(),
                 order.getResolution(),
                 order.getCreatedAt(),
-                order.getUpdatedAt()
+                order.getUpdatedAt(),
+                reviewRating
         );
     }
 }

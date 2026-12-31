@@ -18,7 +18,8 @@ test("Stripe return pages never trigger game lookup", () => {
 
 test("orders, listings and moderation survive reload", () => {
   for (const dest of [{mode:"mine"}, {mode:"admin"}, {mode:"orders",side:"seller",page:3},
-    {mode:"orders",side:"buyer",page:1}, {mode:"seller",username:"Игрок 1"}]) {
+    {mode:"orders",side:"buyer",page:1}, {mode:"seller",username:"Игрок 1"},
+    {mode:"seller",username:"Игрок 1",reviews:true}]) {
     assert.deepEqual(parse(catalogPath(dest)), dest);
   }
   assert.deepEqual(parse("/me/orders/?side=other&page=-3"), {mode:"orders",side:"buyer",page:1});

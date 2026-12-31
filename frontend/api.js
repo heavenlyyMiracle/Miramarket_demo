@@ -35,3 +35,15 @@ export function listingPhoto(url) {
 export function orders(path, data, method) {
   return authorized("/orders" + path, data, method);
 }
+
+export function sellerRating(id) {
+  return authorized("/users/" + encodeURIComponent(id) + "/rating");
+}
+
+export function sellerReviews(id, page, {rating, withText, oldestFirst, size}) {
+  const params = new URLSearchParams({page, size});
+  if (rating) params.set("rating", rating);
+  if (withText) params.set("withText", "true");
+  if (oldestFirst) params.set("oldestFirst", "true");
+  return authorized("/users/" + encodeURIComponent(id) + "/reviews?" + params);
+}

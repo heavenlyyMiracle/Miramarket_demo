@@ -9,17 +9,25 @@ import org.springframework.data.repository.query.Param;
 import uz.miramarket.review.api.SellerRatingResponse;
 import uz.miramarket.review.domain.Review;
 
+import java.util.List;
+
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
-    @EntityGraph(attributePaths = {"seller"})
-    Page<Review> findBySellerId(String sellerId, Pageable pageable);
-
+    @EntityGraph(attributePaths = {"author", "order.listing.category.game"})
+    @Query("""
+            select r from Review r where r.seller.id = :sellerId
+              and (:rating is null or r.rating = :rating)
+              and (:withText = false or length(trim(r.text)) > 0)
+            """)
+    Page<Review> findForSeller(String sellerId, Integer rating, boolean withText, Pageable pageable);
 
     boolean existsByOrderId(Long orderId);
 
+    List<Review> findByOrderIdIn(List<Long> orderIds);
+
 
     @Query("""
-    SELECT COALESCE(AVG(r.rating), 0.0), COUNT(r)
+    SELECT new uz.miramarket.review.api.SellerRatingResponse(COALESCE(AVG(r.rating), 0.0), COUNT(r))
     FROM Review r
     WHERE r.seller.id = :sellerId
     """)
