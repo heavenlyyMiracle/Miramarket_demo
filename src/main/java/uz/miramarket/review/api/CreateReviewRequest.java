@@ -7,5 +7,5 @@ import jakarta.validation.constraints.Size;
 
 public record CreateReviewRequest(
         @NotNull @Min(1) @Max(5) Integer rating,
-        @Size(max = 2000) String text
+        @Size(max = 300) String text
 ) {}
