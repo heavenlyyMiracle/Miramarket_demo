@@ -19,7 +19,7 @@ public class AdminOrderController {
     private final OrderService orderService;
 
     @GetMapping
-    public ResponseEntity<PageResponse<OrderResponse>> getByStatus(
+    public ResponseEntity<PageResponse<AdminDisputeResponse>> getByStatus(
             @RequestParam String status, Authentication authentication,
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size

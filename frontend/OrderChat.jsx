@@ -2,6 +2,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CircleCheck, MessageCircle, PackageCheck, Send, ShieldCheck, ShoppingBag } from "lucide-react";
 import { orders } from "./api";
 import { isOrderEvent } from "./chatList";
+import DisputeDialog from "./DisputeDialog";
+import { canConfirm, canDispute, orderLabels } from "./orderActions.js";
 import OrderLink from "./OrderLink";
 import { Modal } from "./MarketUI";
 import "./chat.css";
@@ -58,6 +60,7 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
   const [activeOrders, setActiveOrders] = useState([]);
   const [selectedId, select] = useState(orderId);
   const [confirmId, confirm] = useState(null);
+  const [disputeOrder, dispute] = useState(null);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState("");
   const [ordersError, setOrdersError] = useState(false);
@@ -89,25 +92,32 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
     return () => { live = false; };
   }, [orderId, reviewing, hasHistory, eventId, revision]);
 
-  async function decide(action) {
-    if (acting || !active || active.status !== "DELIVERED") return;
+  function orderUpdated(updated) {
+    follow.current = true;
+    select(updated.id);
+    setActiveOrders(list => list.map(item => item.id === updated.id ? {...item, status:updated.status} : item));
+    confirm(null);
+    dispute(null);
+    setActionError("");
+    onOrderChange?.();
+    retry(n => n + 1);
+  }
+
+  async function confirmReceipt() {
+    if (acting || !active || !canConfirm(active, user.id)) return;
     setActing(true);
     setActionError("");
     try {
-      const body = action === "dispute" ? { reason:"Я не получил товар" } : undefined;
-      await orders("/" + active.id + "/" + action, body, "POST");
-      follow.current = true;
-      select(active.id);
-      setActiveOrders(list => action === "confirm" ? list.filter(o => o.id !== active.id)
-        : list.map(o => o.id === active.id ? {...o, status:"DISPUTED"} : o));
+      const {order:updated} = await orders("/" + active.id + "/confirm", undefined, "POST");
+      orderUpdated(updated);
     } catch (error) {
       if (error.message === "expired" || error.status === 401) return expired();
       setActionError(error.status === 409 ? "Статус заказа уже изменился." :
         errorText(error) || "Не удалось подтвердить действие. Проверьте статус заказа.");
-    } finally {
-      setActing(false);
       confirm(null);
       retry(n => n + 1);
+    } finally {
+      setActing(false);
     }
   }
 
@@ -199,21 +209,20 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
         {activeOrders.length > 1 ? <select aria-label="Заказ в чате" value={active.id} disabled={acting || sending}
           onChange={e => { select(Number(e.target.value)); confirm(null); setActionError(""); }}>
           {activeOrders.map(item => <option key={item.id} value={item.id}>
-            №{item.id} · {item.title}{item.quantity > 1 && " × " + item.quantity} · {item.status === "DISPUTED" ? "Спор" : "Передан"}
+            №{item.id} · {item.title}{item.quantity > 1 && " × " + item.quantity} · {orderLabels[item.status]}
           </option>)}
-        </select> : <strong>Заказ №{active.id} · {active.title}{active.quantity > 1 && " × " + active.quantity}</strong>}
+        </select> : <strong>Заказ №{active.id} · {active.title}{active.quantity > 1 && " × " + active.quantity} · {orderLabels[active.status]}</strong>}
         {active.status === "DISPUTED" ? <small role="status">Спор открыт. Администратор видит сообщения по этому заказу.</small>
-          : confirmId === active.id ? <>
-            <small>Проверьте товар. После подтверждения заказ завершится и открыть спор будет нельзя.</small>
-            <div><button className="primary" disabled={acting} onClick={() => decide("confirm")}>Подтвердить получение</button>
+          : confirmId === active.id && canConfirm(active, user.id) ? <>
+            <small>Проверьте товар. После подтверждения заказ завершится.</small>
+            <div><button className="primary" disabled={acting} onClick={confirmReceipt}>Подтвердить получение</button>
               <button className="secondary" disabled={acting} onClick={() => confirm(null)}>Отмена</button></div>
-          </> : <>
-            <small>Если вы не получили товар, мы передадим спор администратору.</small>
-            <div>
-              <button className="primary" disabled={acting} onClick={() => confirm(active.id)}>Я получил товар</button>
-              <button className="secondary" disabled={acting} onClick={() => decide("dispute")}>Я не получил товар</button>
-            </div>
-          </>}
+          </> : <div>
+            {canConfirm(active, user.id) && <button className="primary" disabled={acting}
+              onClick={() => confirm(active.id)}>Я получил товар</button>}
+            {canDispute(active, user.id) && <button className="secondary" disabled={acting || sending}
+              onClick={() => dispute(active)}>Открыть спор</button>}
+          </div>}
       </div>}
       {actionError && <p role="alert">{actionError}</p>}
       {sendError && <p role="alert">{sendError}</p>}
@@ -235,8 +244,11 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
       </form>}
       {history && <div className="line order-meta"><span>Shift + Enter для новой строки</span>{draft.length} / 4000</div>}
     </div>;
-  if (!close) return body;
-  return <Modal title={partner ? "Чат с " + partner : "Чат"} close={close} busy={sending || acting}>
-    {body}
-  </Modal>;
+  return <>
+    {close ? <Modal title={partner ? "Чат с " + partner : "Чат"} close={close} busy={sending || acting}>
+      {body}
+    </Modal> : body}
+    {disputeOrder && <DisputeDialog order={disputeOrder} close={() => dispute(null)} expired={expired}
+      opened={orderUpdated} reload={() => { dispute(null); retry(n => n + 1); onOrderChange?.(); }} />}
+  </>;
 }

@@ -1,14 +1,10 @@
 import React from "react";
 import { MessageCircle, Package, ShieldCheck } from "lucide-react";
 import { money } from "./money.js";
-
-const labels = {
-  IN_PROGRESS: "В работе", DELIVERED: "Передан", COMPLETED: "Завершён",
-  DISPUTED: "Открыт спор", CANCELLED: "Отменён",
-};
+import { orderLabels } from "./orderActions.js";
 
 export function OrderStatus({ status }) {
-  return <span className="order-badge" data-state={status}>{labels[status] || status}</span>;
+  return <span className="order-badge" data-state={status}>{orderLabels[status] || status}</span>;
 }
 
 export function orderDate(value) {

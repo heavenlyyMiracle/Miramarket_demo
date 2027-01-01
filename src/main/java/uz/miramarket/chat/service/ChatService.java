@@ -103,16 +103,16 @@ public class ChatService {
     }
 
     @Transactional
-    public void recordDispute(Order order) {
-        saveMessage(order, order.getBuyer(), MessageType.ORDER_DISPUTED,
-                "Покупатель сообщил, что не получил товар. Спор по заказу №" + order.getId()
-                        + " передан администратору.");
+    public void recordDispute(Order order, User opener) {
+        String role = opener.getId().equals(order.getBuyer().getId()) ? "Покупатель" : "Продавец";
+        saveMessage(order, opener, MessageType.ORDER_DISPUTED,
+                role + " открыл спор по заказу №" + order.getId() + ". " + order.getDisputeReason());
     }
 
     @Transactional
     public void recordResolution(Order order, User admin) {
         String outcome = order.getStatus() == OrderStatus.CANCELLED
-                ? "Деньги возвращены покупателю." : "Заказ завершён. Выплата продавцу назначена через 7 дней.";
+                ? "Заказ отменён. Деньги возвращены покупателю." : "Заказ завершён в пользу продавца.";
         saveMessage(order, admin, MessageType.DISPUTE_RESOLVED,
                 "Администратор закрыл спор по заказу №" + order.getId() + ". " + outcome + " " + order.getResolution());
     }

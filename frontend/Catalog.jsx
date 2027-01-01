@@ -44,7 +44,7 @@ function AdminMenu({ game, open, moderate, pending }) {
   return <Modal title="Меню администратора" close={() => open(null)}>
     <div className="admin-menu">
       <button onClick={() => open({disputes:true})}>
-        <MessagesSquare /><span>Споры по заказам<small>{pending ? "Есть открытые споры" : "Обращения покупателей"}</small></span><ChevronRight />
+        <MessagesSquare /><span>Споры по заказам<small>{pending ? "Есть открытые споры" : "Обращения покупателей и продавцов"}</small></span><ChevronRight />
       </button>
       <button onClick={moderate}>
         <ShieldCheck /><span>Модерация объявлений<small>Проверить, одобрить или отклонить</small></span><ChevronRight />

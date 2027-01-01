@@ -3,6 +3,7 @@ package uz.miramarket.order.service;
 import org.junit.jupiter.api.Test;
 import uz.miramarket.common.exception.FrozenMoneyConflictException;
 import uz.miramarket.common.exception.FrozenMoneyNotFoundException;
+import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.FrozenMoney;
 import uz.miramarket.order.domain.FrozenMoneyStatus;
 import uz.miramarket.order.domain.Order;
@@ -29,7 +30,7 @@ class FrozenMoneyServiceTest {
         var order = Order.builder().status(OrderStatus.DISPUTED).build();
         var funds = FrozenMoney.builder().order(order).status(FrozenMoneyStatus.HELD)
                 .releaseAt(Instant.now().minusSeconds(60)).build();
-        when(repository.findById(1L)).thenReturn(Optional.of(funds));
+        when(repository.findLockedById(1L)).thenReturn(Optional.of(funds));
         assertThrows(FrozenMoneyConflictException.class, () -> service.release(1L));
         order.setStatus(OrderStatus.COMPLETED);
         funds.setReleaseAt(Instant.now().plusSeconds(60));
@@ -54,6 +55,21 @@ class FrozenMoneyServiceTest {
         assertNotNull(funds.getProcessedAt());
         assertThrows(FrozenMoneyConflictException.class, () -> service.refund(1L));
         verify(wallets).credit(7L, amount);
+    }
+
+    @Test
+    void cancellingDisputedCompletedOrderClearsScheduledPayout() {
+        var order = Order.builder().buyer(User.builder().username("buyer").build()).status(OrderStatus.DISPUTED).build();
+        var funds = FrozenMoney.builder().order(order).amount(BigDecimal.TEN).status(FrozenMoneyStatus.HELD)
+                .releaseAt(Instant.now().plusSeconds(60)).build();
+        when(repository.findLockedByOrder(order)).thenReturn(Optional.of(funds));
+        when(wallets.getByUsername("buyer")).thenReturn(Wallet.builder().id(7L).build());
+
+        service.settleDispute(order, DisputeDecision.CANCEL);
+
+        assertNull(funds.getReleaseAt());
+        assertEquals(FrozenMoneyStatus.REFUNDED, funds.getStatus());
+        verify(wallets).credit(7L, BigDecimal.TEN);
     }
 
     @Test

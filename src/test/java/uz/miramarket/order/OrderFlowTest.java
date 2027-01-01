@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
@@ -26,6 +27,10 @@ import uz.miramarket.common.exception.OrderForbiddenException;
 import uz.miramarket.listing.domain.Listing;
 import uz.miramarket.listing.domain.ListingStatus;
 import uz.miramarket.order.api.CreateOrderRequest;
+import uz.miramarket.order.api.DisputeRequest;
+import uz.miramarket.order.api.ResolveDisputeRequest;
+import uz.miramarket.order.service.FrozenMoneyService;
+import uz.miramarket.common.exception.FrozenMoneyConflictException;
 import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.FrozenMoneyStatus;
 import uz.miramarket.order.domain.OrderStatus;
@@ -53,6 +58,7 @@ class OrderFlowTest {
     @Autowired OrderService orders;
     @Autowired ChatService chats;
     @Autowired FrozenMoneyRepository funds;
+    @Autowired FrozenMoneyService money;
 
     private User user() {
         String name = UUID.randomUUID().toString();
@@ -318,29 +324,32 @@ class OrderFlowTest {
         String resolve = "/api/admin/orders/" + id + "/resolve";
         String report = "{\"reason\":\"Не получил товар\"}";
         String result = "{\"decision\":\"" + decision + "\",\"resolution\":\"Проверено\"}";
-        mvc.perform(post(path + "/dispute").header("Authorization", buyerToken)
-                .contentType(MediaType.APPLICATION_JSON).content(report)).andExpect(status().isConflict());
-        orders.deliver(id, sellerAuth);
-        mvc.perform(get("/api/orders/" + otherId + "/chat-orders").header("Authorization", buyerToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id))
-                .andExpect(jsonPath("$[0].status").value("DELIVERED"));
-        mvc.perform(get(path + "/chat-orders").header("Authorization", sellerToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
-        mvc.perform(get(path + "/messages").header("Authorization", adminToken)).andExpect(status().isForbidden());
-        mvc.perform(post(path + "/dispute").header("Authorization", sellerToken)
+        mvc.perform(post(path + "/dispute").header("Authorization", outsiderToken)
                 .contentType(MediaType.APPLICATION_JSON).content(report)).andExpect(status().isForbidden());
+        orders.deliver(id, sellerAuth);
+        for (String token : new String[]{buyerToken, sellerToken}) {
+            mvc.perform(get(path + "/chat-orders").header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(otherId))
+                    .andExpect(jsonPath("$[0].status").value("IN_PROGRESS"))
+                    .andExpect(jsonPath("$[1].id").value(id))
+                    .andExpect(jsonPath("$[1].buyerId").value(buyer.getId()))
+                    .andExpect(jsonPath("$[1].sellerId").value(seller.getId()))
+                    .andExpect(jsonPath("$[1].status").value("DELIVERED"));
+        }
+        mvc.perform(get(path + "/messages").header("Authorization", adminToken)).andExpect(status().isForbidden());
         mvc.perform(post(path + "/dispute").header("Authorization", buyerToken)
                         .contentType(MediaType.APPLICATION_JSON).content(report))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DISPUTED"));
         em.flush();
         em.clear();
         assertNull(funds.findByOrder_Id(id).orElseThrow().getReleaseAt());
-        mvc.perform(post(path + "/dispute").header("Authorization", buyerToken)
+        mvc.perform(post(path + "/dispute").header("Authorization", sellerToken)
                 .contentType(MediaType.APPLICATION_JSON).content(report)).andExpect(status().isConflict());
         mvc.perform(post(path + "/confirm").header("Authorization", buyerToken)).andExpect(status().isConflict());
         mvc.perform(get(queue).header("Authorization", buyerToken)).andExpect(status().isForbidden());
         mvc.perform(get(queue).header("Authorization", adminToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(id))
+                .andExpect(jsonPath("$.items[0].fundsStatus").value("HELD"))
                 .andExpect(jsonPath("$.items[0].disputeReason").value("Не получил товар"));
         mvc.perform(get(path + "/messages").header("Authorization", outsiderToken)).andExpect(status().isForbidden());
         mvc.perform(get(path + "/messages").header("Authorization", adminToken))
@@ -370,7 +379,73 @@ class OrderFlowTest {
         mvc.perform(get(path + "/messages").header("Authorization", adminToken)).andExpect(status().isForbidden());
         mvc.perform(get(path + "/messages").header("Authorization", buyerToken))
                 .andExpect(jsonPath("$.items[0].type").value("DISPUTE_RESOLVED"));
-        mvc.perform(get(path + "/chat-orders").header("Authorization", buyerToken)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(path + "/chat-orders").header("Authorization", buyerToken))
+                .andExpect(jsonPath("$[1].status").value(refund ? "CANCELLED" : "COMPLETED"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"IN_PROGRESS,true", "IN_PROGRESS,false", "DELIVERED,true", "DELIVERED,false",
+            "COMPLETED,true", "COMPLETED,false", "CANCELLED,true", "CANCELLED,false"})
+    void eitherParticipantCanDisputeAndReopen(OrderStatus initial, boolean sellerOpens) {
+        var buyer = user();
+        var seller = user();
+        var admin = user();
+        admin.setRole(Role.ROLE_ADMIN);
+        var buyerAuth = new TestingAuthenticationToken(buyer.getUsername(), null);
+        var sellerAuth = new TestingAuthenticationToken(seller.getUsername(), null);
+        var adminAuth = new TestingAuthenticationToken(admin.getUsername(), null, "ROLE_ADMIN");
+        var price = new BigDecimal("5000.00");
+        var wallet = Wallet.builder().owner(buyer).balance(price).build();
+        em.persist(wallet);
+        var listing = Listing.builder().seller(seller).quantity(1).title("Game").description("Test")
+                .commissionRate(BigDecimal.TEN).price(price).status(ListingStatus.ACTIVE).build();
+        em.persist(listing);
+        var id = orders.create(new CreateOrderRequest(listing.getId(), 1, price), buyerAuth, UUID.randomUUID()).order().id();
+        var cancel = new ResolveDisputeRequest(DisputeDecision.CANCEL, "Refund");
+        var complete = new ResolveDisputeRequest(DisputeDecision.COMPLETE, "Complete");
+        if (initial != OrderStatus.IN_PROGRESS) orders.deliver(id, sellerAuth);
+        if (initial == OrderStatus.COMPLETED) orders.confirm(id, buyerAuth);
+        if (initial == OrderStatus.CANCELLED) {
+            orders.dispute(id, new DisputeRequest("Previous dispute"), buyerAuth);
+            orders.resolve(id, cancel, adminAuth);
+        }
+        em.flush();
+        em.clear();
+        var scheduled = funds.findByOrder_Id(id).orElseThrow().getReleaseAt();
+        var opened = orders.dispute(id, new DisputeRequest("  Test reason  "), sellerOpens ? sellerAuth : buyerAuth);
+        assertEquals(OrderStatus.DISPUTED, opened.status());
+        assertNull(opened.resolution());
+        assertEquals("Test reason", opened.disputeReason());
+        var event = chats.getMessages(id, null, PageRequest.of(0, 1, org.springframework.data.domain.Sort.by("id").descending()),
+                buyerAuth).getContent().getFirst();
+        assertEquals(MessageType.ORDER_DISPUTED, event.type());
+        assertEquals(sellerOpens ? seller.getId() : buyer.getId(), event.senderId());
+        assertTrue(event.text().contains(sellerOpens ? "Продавец" : "Покупатель"));
+        if (initial == OrderStatus.CANCELLED) {
+            assertThrows(FrozenMoneyConflictException.class, () -> orders.resolve(id, complete, adminAuth));
+            orders.resolve(id, cancel, adminAuth);
+            em.flush();
+            em.clear();
+            assertEquals(price, em.find(Wallet.class, wallet.getId()).getBalance());
+            return;
+        }
+        orders.resolve(id, complete, adminAuth);
+        var held = funds.findByOrder_Id(id).orElseThrow();
+        assertNotNull(held.getReleaseAt());
+        if (scheduled != null) assertEquals(scheduled, held.getReleaseAt());
+        var sellerWallet = Wallet.builder().owner(seller).balance(BigDecimal.ZERO).build();
+        em.persist(sellerWallet);
+        held.setReleaseAt(java.time.Instant.now().minusSeconds(60));
+        em.flush();
+        em.clear();
+        money.release(held.getId());
+        orders.dispute(id, new DisputeRequest("After payout"), sellerOpens ? sellerAuth : buyerAuth);
+        assertThrows(FrozenMoneyConflictException.class, () -> orders.resolve(id, cancel, adminAuth));
+        orders.resolve(id, complete, adminAuth);
+        em.flush();
+        em.clear();
+        assertEquals(new BigDecimal("4500.00"), em.find(Wallet.class, sellerWallet.getId()).getBalance());
+        assertEquals(0, em.find(Wallet.class, wallet.getId()).getBalance().signum());
     }
 
     @Test

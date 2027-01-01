@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import uz.miramarket.order.api.ChatOrder;
 import uz.miramarket.order.domain.Order;
-import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.user.domain.User;
 
 import java.util.List;
@@ -22,22 +21,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> findBySeller_UsernameOrderByIdDesc(String username, Pageable pageable);
 
     @Query("""
-        select new uz.miramarket.order.api.ChatOrder(o.id, o.title, o.quantity, o.status)
+        select new uz.miramarket.order.api.ChatOrder(o.id, o.title, o.quantity, o.status, o.buyer.id, o.seller.id)
         from Order o
-        where (o.buyer = :viewer and o.seller = :partner and o.status in (DELIVERED, DISPUTED))
-           or (o.buyer = :partner and o.seller = :viewer and o.status = DISPUTED)
+        where (o.buyer = :viewer and o.seller = :partner)
+           or (o.buyer = :partner and o.seller = :viewer)
         order by o.id desc
         """)
     List<ChatOrder> findChatOrders(User viewer, User partner);
-
-    @EntityGraph(attributePaths = {"buyer", "seller"})
-    @Query("""
-        select o from Order o where o.status = :status
-        and o.buyer.username <> :admin and o.seller.username <> :admin
-        order by o.updatedAt, o.id
-        """)
-    Page<Order> findForReview(OrderStatus status, String admin, Pageable pageable);
-
 
     @EntityGraph(attributePaths ={"buyer", "seller"})
     Optional<Order> findDetailedById(Long id);

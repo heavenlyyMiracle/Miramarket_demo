@@ -87,7 +87,7 @@
 .order-receipt .order-state { justify-items:stretch; gap:10px; border:none; padding:0 }
 .order-receipt .order-state:empty { display:none }
 .order-receipt .order-state small { text-align:left }
-.order-receipt .danger { font-size:14px; padding:6px }
+.order-state .danger { font-size:14px; padding:6px }
 .order-dates { gap:6px; font-size:13px }
 .order-dates time { color:#c6cbd8 }
 @media(max-width:760px) {

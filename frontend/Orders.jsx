@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MessageCircle, Package, RefreshCw, ShoppingBag, Star, Store } from "lucide-react";
 import OrderDetails, { orderDate, OrderStatus } from "./OrderDetails";
 import OrderLink from "./OrderLink";
+import DisputeDialog from "./DisputeDialog";
+import { canConfirm, canDispute } from "./orderActions.js";
 import OrderChat from "./OrderChat";
 import { ReviewDialog, Stars } from "./Reviews";
 import { orders } from "./api";
@@ -30,7 +32,7 @@ function OrderState({ order, user, select, review, showReviews, detail }) {
   const selling = user.id === order.sellerId;
   const buying = user.id === order.buyerId;
   const deliver = selling && order.status === "IN_PROGRESS";
-  const confirm = buying && order.status === "DELIVERED";
+  const confirm = canConfirm(order, user.id);
   return <div className="order-state">
     {!detail && <OrderStatus status={order.status} />}
     {order.reviewRating ? <button className="order-rating" onClick={showReviews}>
@@ -42,7 +44,7 @@ function OrderState({ order, user, select, review, showReviews, detail }) {
     {(deliver || confirm) && <button className="primary" onClick={() => select({order, action:deliver ? "deliver" : "confirm"})}>
       {deliver ? "Я передал товар" : "Подтвердить получение"}
     </button>}
-    {detail && confirm && <button className="danger" onClick={() => select({order, action:"dispute"})}>Открыть спор</button>}
+    {canDispute(order, user.id) && <button className="danger" onClick={() => select({order, action:"dispute"})}>Открыть спор</button>}
   </div>;
 }
 
@@ -107,15 +109,12 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    const reason = event.currentTarget.elements.reason?.value.trim();
-    if (disputing && !reason) return warn("Опишите причину спора.");
     wait(true);
     warn("");
     try {
-      const response = await orders("/" + selected.order.id + "/" + selected.action, disputing ? {reason} : undefined, "POST");
-      const updated = disputing ? response : response.order;
+      const {order:updated} = await orders("/" + selected.order.id + "/" + selected.action, undefined, "POST");
       set(current => ({ ...current, items: current.items.map(o => o.id === updated.id ? updated : o) }));
-      note(disputing ? "Спор передан администратору." : "Заказ №" + updated.id + (delivering ? " передан. Ожидаем подтверждения покупателя." : " завершён."));
+      note("Заказ №" + updated.id + (delivering ? " передан. Ожидаем подтверждения покупателя." : " завершён."));
       close();
     } catch (e) {
       if (e.message === "expired" || e.status === 401) return openAccount("expired");
@@ -178,23 +177,23 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
       order={chatOrder || result?.items?.find(o => o.id === chatOrderId)}
       onOrderChange={() => refresh(n => n + 1)}
       close={() => turn(page)} expired={() => openAccount("expired")} />}
-    {selected && <Modal title={disputing ? "Открыть спор" : delivering ? "Товар передан?" : "Товар получен?"} busy={busy} close={close}>
+    {disputing ? <DisputeDialog order={selected.order} close={close} expired={() => openAccount("expired")}
+      reload={() => { close(); refresh(n => n + 1); }}
+      opened={updated => {
+        set(current => ({...current, items:current.items.map(o => o.id === updated.id ? updated : o)}));
+        note("Спор по заказу №" + updated.id + " передан администратору.");
+        close();
+      }} /> : selected && <Modal title={delivering ? "Товар передан?" : "Товар получен?"} busy={busy} close={close}>
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
           <div className="order-summary"><strong>{selected.order.title}</strong>
             <p>№{selected.order.id} · {selected.order.quantity} шт. · {money(selected.order.totalPrice)}</p></div>
-          {disputing ? <>
-            <p>Администратор увидит причину спора и переписку по этому заказу.</p>
-            <label>Причина спора
-              <textarea name="reason" rows={4} required maxLength={2000} placeholder="Расскажите, что произошло"
-                onChange={() => warn("")} />
-            </label>
-          </> : <p>{delivering ? "Подтвердите, что вы передали покупателю весь заказ."
-            : "Проверьте товар перед подтверждением. Заказ завершится. Выплата продавцу запланирована через 7 дней."}</p>}
+          <p>{delivering ? "Подтвердите, что вы передали покупателю весь заказ."
+            : "Проверьте товар перед подтверждением. Заказ завершится. Выплата продавцу запланирована через 7 дней."}</p>
           {error ? <>
             <p role="alert">{error}</p>
             <button type="button" className="secondary" onClick={() => { close(); note(""); refresh(n => n + 1); }}>Обновить</button>
-          </> : <button className="primary">{busy ? "Сохраняем…" : disputing ? "Передать спор администратору" : delivering ? "Да, передал" : "Да, получил"}</button>}
+          </> : <button className="primary">{busy ? "Сохраняем…" : delivering ? "Да, передал" : "Да, получил"}</button>}
           <button type="button" onClick={close}>Отмена</button>
         </fieldset>
       </form>

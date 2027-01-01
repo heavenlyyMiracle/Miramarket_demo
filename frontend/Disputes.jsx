@@ -40,6 +40,8 @@ export default function Disputes({ user, queue, close, expired }) {
   const [failure, warn] = useState("");
   const [notice, note] = useState("");
 
+  const settled = order?.fundsStatus === "RELEASED" || order?.fundsStatus === "REFUNDED";
+
   function back() {
     select(null);
     choose("");
@@ -59,7 +61,7 @@ export default function Disputes({ user, queue, close, expired }) {
       back();
     } catch (e) {
       if (e.status === 401 || e.message === "expired") return expired();
-      warn(e.status === 409 ? "Спор уже закрыт. Вернитесь к списку." : "Не удалось сохранить решение. Проверьте статус спора.");
+      warn(e.status === 409 ? "Статус спора или выплаты изменился. Обновите список." : "Не удалось сохранить решение. Проверьте статус спора.");
     } finally { wait(false); }
   }
 
@@ -72,7 +74,11 @@ export default function Disputes({ user, queue, close, expired }) {
         : data?.page !== page ? <p role="status">Загружаем…</p>
         : !data.items.length && <p>Открытых споров нет.</p>}
       {data?.page === page && data.items.map(item => <button key={item.id} className="order-summary"
-        onClick={() => { select(item); note(""); }}>
+        onClick={() => {
+          select(item);
+          choose(item.fundsStatus === "RELEASED" ? "COMPLETE" : item.fundsStatus === "REFUNDED" ? "CANCEL" : "");
+          note("");
+        }}>
         <strong>№{item.id} · {item.title}</strong>
         <span>{item.buyerUsername} → {item.sellerUsername} · {money(item.totalPrice)}</span>
         <span>{item.disputeReason}</span>
@@ -97,20 +103,23 @@ export default function Disputes({ user, queue, close, expired }) {
       <details><summary><ShieldCheck size={18} />Принять решение</summary>
         <form onSubmit={resolve}>
           <fieldset disabled={busy}>
-            <label>Решение
+            {settled ? <p>{order.fundsStatus === "RELEASED"
+              ? "Продавец уже получил выплату. Заказ останется завершённым."
+              : "Покупатель уже получил возврат. Заказ останется отменённым."} Закрытие спора не изменит баланс.</p>
+              : <label>Решение
               <select required value={decision} onChange={e => choose(e.target.value)}>
                 <option value="">Выберите решение</option>
                 <option value="CANCEL">Вернуть деньги покупателю</option>
                 <option value="COMPLETE">Завершить заказ в пользу продавца</option>
               </select>
-            </label>
+            </label>}
             <label>Причина решения
               <textarea required name="resolution" maxLength={2000} rows={2} placeholder="Оба участника увидят объяснение в чате" />
             </label>
             {failure && <p role="alert">{failure}</p>}
-            <button className="primary" disabled={!decision}>{busy ? "Сохраняем…" : decision === "CANCEL"
-              ? "Вернуть " + money(order.totalPrice) + " и закрыть спор" : decision === "COMPLETE"
-                ? "Назначить выплату через 7 дней и закрыть спор" : "Закрыть спор"}</button>
+            <button className="primary" disabled={!decision}>{busy ? "Сохраняем…" : settled ? "Закрыть спор" : decision === "CANCEL"
+              ? "Вернуть " + money(order.totalPrice) + " и закрыть спор" : decision !== "COMPLETE" ? "Закрыть спор"
+              : order.releaseAt ? "Сохранить срок выплаты и закрыть спор" : "Назначить выплату через 7 дней и закрыть спор"}</button>
           </fieldset>
         </form>
       </details>

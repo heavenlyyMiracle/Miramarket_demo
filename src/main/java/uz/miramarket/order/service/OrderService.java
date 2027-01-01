@@ -77,7 +77,7 @@ public class OrderService {
         Listing listing = listingRepository.findById(request.listingId()).orElseThrow(() -> new ListingNotFoundException("listing not found"));
         User seller = listing.getSeller();
 
-        if (seller.getStatus() == Status.BLOCKED) throw new ListingForbiddenException("Seller is unavailable");
+        if (seller.getStatus() != Status.ACTIVE) throw new ListingForbiddenException("Seller is unavailable");
 
         if (buyer.getId().equals(seller.getId())) {
             throw new SelfPurchaseException("You cannot purchase your own listing");
@@ -248,25 +248,32 @@ public class OrderService {
     @Transactional
     public OrderResponse dispute(Long id, DisputeRequest request, Authentication authentication) {
         Order order = getById(id);
-        if (!order.getBuyer().getUsername().equals(authentication.getName())) {
-            throw new OrderForbiddenException("Only the buyer can report non-delivery");
+        User opener;
+        if (order.getBuyer().getUsername().equals(authentication.getName())) {
+            opener = order.getBuyer();
+        } else if (order.getSeller().getUsername().equals(authentication.getName())) {
+            opener = order.getSeller();
+        } else {
+            throw new OrderForbiddenException("Not an order participant");
         }
-        if (order.getStatus() != OrderStatus.DELIVERED) {
-            throw new OrderStatusConflictException("Only delivered orders can be disputed");
+        if (order.getStatus() == OrderStatus.DISPUTED) {
+            throw new OrderStatusConflictException("Dispute already open");
         }
+        frozenMoneyService.lockForDispute(order);
         order.setStatus(OrderStatus.DISPUTED);
         order.setDisputeReason(request.reason().strip());
-        chatService.recordDispute(order);
+        order.setResolution(null);
+        chatService.recordDispute(order, opener);
         return toResponse(order);
     }
 
     @Transactional(readOnly = true)
-    public Page<OrderResponse> getByStatus(String status, Pageable pageable, Authentication authentication) {
+    public Page<AdminDisputeResponse> getByStatus(String status, Pageable pageable, Authentication authentication) {
         if (!OrderStatus.DISPUTED.name().equals(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected DISPUTED");
         }
-        return orderRepository.findForReview(OrderStatus.DISPUTED, authentication.getName(), pageable)
-                .map(this::toResponse);
+        return frozenMoneyService.disputedOrders(authentication.getName(), pageable)
+                .map(funds -> new AdminDisputeResponse(toResponse(funds.getOrder()), funds.getStatus(), funds.getReleaseAt()));
     }
 
     @Transactional
@@ -279,14 +286,9 @@ public class OrderService {
         if (order.getStatus() != OrderStatus.DISPUTED) {
             throw new OrderStatusConflictException("No open dispute");
         }
+        frozenMoneyService.settleDispute(order, request.decision());
         order.setResolution(request.resolution().strip());
-        if (request.decision() == DisputeDecision.CANCEL) {
-            order.setStatus(OrderStatus.CANCELLED);
-            frozenMoneyService.refund(id);
-        } else {
-            order.setStatus(OrderStatus.COMPLETED);
-            frozenMoneyService.scheduleRelease(order);
-        }
+        order.setStatus(request.decision() == DisputeDecision.CANCEL ? OrderStatus.CANCELLED : OrderStatus.COMPLETED);
         chatService.recordResolution(order, userService.getByUsername(authentication.getName()));
         return toResponse(order);
     }

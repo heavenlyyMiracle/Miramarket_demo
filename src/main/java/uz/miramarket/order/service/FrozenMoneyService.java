@@ -1,10 +1,13 @@
 package uz.miramarket.order.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.miramarket.common.exception.FrozenMoneyConflictException;
 import uz.miramarket.common.exception.FrozenMoneyNotFoundException;
+import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.FrozenMoney;
 import uz.miramarket.order.domain.FrozenMoneyStatus;
 import uz.miramarket.order.domain.Order;
@@ -15,10 +18,8 @@ import uz.miramarket.wallet.domain.Wallet;
 import uz.miramarket.wallet.service.WalletService;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -55,7 +56,8 @@ public class FrozenMoneyService {
     public void release(Long frozenMoneyId) {
 
 
-        FrozenMoney fm = frozenMoneyRepository.findById(frozenMoneyId).orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
+        FrozenMoney fm = frozenMoneyRepository.findLockedById(frozenMoneyId)
+                .orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
 
         if (fm.getStatus() != FrozenMoneyStatus.HELD) {
             throw new FrozenMoneyConflictException("Frozen money conflict");
@@ -86,6 +88,10 @@ public class FrozenMoneyService {
         FrozenMoney frozenMoney = frozenMoneyRepository.findByOrder_Id(orderId)
                 .orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
 
+        refund(frozenMoney);
+    }
+
+    private void refund(FrozenMoney frozenMoney) {
         if (frozenMoney.getStatus() != FrozenMoneyStatus.HELD) {
             throw new FrozenMoneyConflictException("Only held funds can be refunded");
         }
@@ -94,6 +100,7 @@ public class FrozenMoneyService {
         Wallet buyersWallet = walletService.getByUsername(buyer.getUsername());
         walletService.credit(buyersWallet.getId(), frozenMoney.getAmount());
 
+        frozenMoney.setReleaseAt(null);
         frozenMoney.setStatus(FrozenMoneyStatus.REFUNDED);
         frozenMoney.setProcessedAt(Instant.now());
     }
@@ -117,11 +124,49 @@ public class FrozenMoneyService {
     }
 
 
+    @Transactional(readOnly = true)
+    public Page<FrozenMoney> disputedOrders(String admin, Pageable pageable) {
+        return frozenMoneyRepository.findForReview(admin, pageable);
+    }
+
+    // The scheduler locks the same row before checking the order status.
+    @Transactional
+    public FrozenMoney lockForDispute(Order order) {
+        return frozenMoneyRepository.findLockedByOrder(order)
+                .orElseThrow(() -> new FrozenMoneyNotFoundException("Frozen money not found"));
+    }
+
+    @Transactional
+    public void settleDispute(Order order, DisputeDecision decision) {
+        FrozenMoney funds = lockForDispute(order);
+        switch (funds.getStatus()) {
+            case REFUNDED -> {
+                if (decision != DisputeDecision.CANCEL) {
+                    throw new FrozenMoneyConflictException("Buyer already refunded");
+                }
+            }
+            case RELEASED -> {
+                if (decision != DisputeDecision.COMPLETE) {
+                    throw new FrozenMoneyConflictException("Seller already paid");
+                }
+            }
+            case HELD -> {
+                if (decision == DisputeDecision.CANCEL) {
+                    refund(funds);
+                } else if (funds.getReleaseAt() == null) {
+                    scheduleRelease(funds);
+                }
+            }
+        }
+    }
+
     @Transactional
     public void scheduleRelease(Order order) {
 
-        FrozenMoney frozenMoney = getFrozenMoney(order);
+        scheduleRelease(getFrozenMoney(order));
+    }
 
+    private void scheduleRelease(FrozenMoney frozenMoney) {
         if (frozenMoney.getStatus() != FrozenMoneyStatus.HELD) {
             throw new FrozenMoneyConflictException("Funds are not held");
         }
@@ -130,18 +175,6 @@ public class FrozenMoneyService {
             throw new FrozenMoneyConflictException("Release already scheduled");
         }
 
-        frozenMoney.setReleaseAt(Instant.now().plus( 7, ChronoUnit.DAYS ));
-
-
-
+        frozenMoney.setReleaseAt(Instant.now().plus(7, ChronoUnit.DAYS));
     }
-
-
-
-
-
-
-
-
-
 }
