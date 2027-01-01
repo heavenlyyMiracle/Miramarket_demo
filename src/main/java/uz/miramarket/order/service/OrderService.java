@@ -28,6 +28,7 @@ import uz.miramarket.payment.exception.IdempotencyConflictException;
 import uz.miramarket.review.domain.Review;
 import uz.miramarket.review.repository.ReviewRepository;
 import uz.miramarket.user.domain.Role;
+import uz.miramarket.user.domain.Status;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.user.service.UserService;
 import uz.miramarket.wallet.domain.Wallet;
@@ -56,7 +57,7 @@ public class OrderService {
     private final FrozenMoneyService frozenMoneyService;
 
     @Retryable(
-            includes = {ChatCreationConflictException.class, DataIntegrityViolationException.class},
+            includes = {ChatCreationConflictException.class, OrderCreationConflictException.class},
             maxRetries = 1,
             delay = 0
     )
@@ -74,14 +75,21 @@ public class OrderService {
         }
 
         Listing listing = listingRepository.findById(request.listingId()).orElseThrow(() -> new ListingNotFoundException("listing not found"));
-
         User seller = listing.getSeller();
+
+        if (seller.getStatus() == Status.BLOCKED) throw new ListingForbiddenException("Seller is unavailable");
 
         if (buyer.getId().equals(seller.getId())) {
             throw new SelfPurchaseException("You cannot purchase your own listing");
         }
 
         if (!listing.getStatus().equals(ListingStatus.ACTIVE)) {
+
+            Optional<Order> optional = orderRepository.findByBuyerIdAndIdempotencyKey(buyer.getId(), idempotencyKey);
+
+            if (optional.isPresent()) {
+                return handleExistingOrder(optional.get(), request);
+            }
             throw new ListingForbiddenException("You cannot purchase this listing");
         }
 

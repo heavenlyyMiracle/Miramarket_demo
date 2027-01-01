@@ -1,4 +1,7 @@
 package uz.miramarket.listing.repository;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import org.springframework.data.jpa.repository.EntityGraph;
 import uz.miramarket.listing.domain.ListingStatus;
 
 import org.springframework.data.domain.Page;
@@ -48,6 +51,8 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
 
 
 
+
+
     @Modifying
     @Query("""
 
@@ -70,6 +75,5 @@ AND l.quantity >= :quantity
     );
 
 
-
-
-}
+    @EntityGraph(attributePaths = {"seller"})
+    Optional<Listing> findById(Long id);}
