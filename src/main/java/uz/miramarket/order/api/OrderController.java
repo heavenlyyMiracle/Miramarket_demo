@@ -13,6 +13,7 @@ import uz.miramarket.common.api.PageResponse;
 import uz.miramarket.order.service.OrderService;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -24,9 +25,10 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<CreateOrderResponse> create(
             @Valid @RequestBody CreateOrderRequest request,
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             Authentication authentication
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request, authentication));
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request, authentication, idempotencyKey));
     }
 
     @GetMapping("/sales-summary")

@@ -7,7 +7,6 @@ import uz.miramarket.payment.api.DepositRequest;
 import uz.miramarket.payment.api.PaymentRequest;
 import uz.miramarket.payment.api.PaymentResponse;
 import uz.miramarket.payment.domain.Payment;
-import uz.miramarket.payment.domain.PaymentProviderType;
 import uz.miramarket.payment.domain.PaymentStatus;
 import uz.miramarket.payment.enums.Currency;
 import uz.miramarket.payment.exception.IdempotencyConflictException;

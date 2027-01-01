@@ -116,7 +116,6 @@ public class ChatService {
         saveMessage(order, admin, MessageType.DISPUTE_RESOLVED,
                 "Администратор закрыл спор по заказу №" + order.getId() + ". " + outcome + " " + order.getResolution());
     }
-
     private Message saveMessage(Order order, User sender, MessageType type, String text) {
         Message message = Message.builder()
                 .text(text)

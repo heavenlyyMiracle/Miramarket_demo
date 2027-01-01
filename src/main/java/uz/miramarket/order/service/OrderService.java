@@ -1,6 +1,7 @@
 package uz.miramarket.order.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,7 @@ import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.Order;
 import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.repository.OrderRepository;
+import uz.miramarket.payment.exception.IdempotencyConflictException;
 import uz.miramarket.review.domain.Review;
 import uz.miramarket.review.repository.ReviewRepository;
 import uz.miramarket.user.domain.Role;
@@ -36,7 +38,9 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
+import org.hibernate.exception.ConstraintViolationException;
 
 @Service
 @RequiredArgsConstructor
@@ -52,17 +56,25 @@ public class OrderService {
     private final FrozenMoneyService frozenMoneyService;
 
     @Retryable(
-            includes = ChatCreationConflictException.class,
+            includes = {ChatCreationConflictException.class, DataIntegrityViolationException.class},
             maxRetries = 1,
             delay = 0
     )
     @Transactional
-    public CreateOrderResponse create(CreateOrderRequest request, Authentication authentication) {
+    public CreateOrderResponse create(CreateOrderRequest request, Authentication authentication, UUID idempotencyKey) {
 
-        Listing listing = listingRepository.findById(request.listingId()).orElseThrow(() -> new ListingNotFoundException("listing not found"));
 
 
         User buyer = userService.getByUsername(authentication.getName());
+
+        Optional<Order> optionalOrder = orderRepository.findByBuyerIdAndIdempotencyKey(buyer.getId(), idempotencyKey);
+
+        if (optionalOrder.isPresent()) {
+            return handleExistingOrder(optionalOrder.get(), request);
+        }
+
+        Listing listing = listingRepository.findById(request.listingId()).orElseThrow(() -> new ListingNotFoundException("listing not found"));
+
         User seller = listing.getSeller();
 
         if (buyer.getId().equals(seller.getId())) {
@@ -81,9 +93,7 @@ public class OrderService {
 
         BigDecimal totalPrice = listing.getPrice().multiply(new BigDecimal(request.quantity()));
 
-        listingService.decreaseQuantity(listing, request.quantity());
 
-        walletService.debit(buyerWallet.getId(), totalPrice);
 
         BigDecimal commissionAmount = totalPrice
                 .multiply(listing.getCommissionRate())
@@ -102,13 +112,27 @@ public class OrderService {
                 .description(listing.getDescription())
                 .unitPrice(listing.getPrice())
                 .totalPrice(totalPrice)
+                .idempotencyKey(idempotencyKey)
                 .build();
 
-        orderRepository.save(order);
+        try {
+            orderRepository.saveAndFlush(order);
+        } catch (DataIntegrityViolationException e) {
+            if (isIdempotencyConflict(e)) {
+                throw new OrderCreationConflictException("Idempotency conflict");
+            }
+            throw e;
+        }
+
+
+        listingService.decreaseQuantity(listing, request.quantity());
+
+        walletService.debit(buyerWallet.getId(), totalPrice);
 
         frozenMoneyService.freeze(order);
 
         Chat chat = chatService.recordPurchase(order);
+
         return toResponse(order, chat);
     }
 
@@ -263,6 +287,18 @@ public class OrderService {
         return new CreateOrderResponse(toResponse(order), chat.getId().toString());
     }
 
+    private boolean isIdempotencyConflict(Throwable throwable) {
+
+        while (throwable != null) {
+
+            if (throwable instanceof ConstraintViolationException e) {
+                return "uk_order_buyer_idempotency".equals(e.getConstraintName());
+            }
+            throwable = throwable.getCause();
+        }
+        return false;
+    }
+
     private boolean hasAccess(Authentication authentication, Order order) {
 
         boolean isAdmin = authentication.getAuthorities().stream().anyMatch(authority -> Objects.equals(authority.getAuthority(), Role.ROLE_ADMIN.name()));
@@ -274,6 +310,19 @@ public class OrderService {
 
         return order.getBuyer().getUsername().equals(username) || order.getSeller().getUsername().equals(username);
     }
+
+    private CreateOrderResponse handleExistingOrder(Order order, CreateOrderRequest request) {
+
+        if (!order.getListing().getId().equals(request.listingId())
+                || order.getQuantity() != request.quantity()
+                || (request.expectedUnitPrice() != null && order.getUnitPrice().compareTo(request.expectedUnitPrice()) != 0 )
+        ) {
+            throw new IdempotencyConflictException("This idempotency has already used");
+        }
+
+        return toResponse(order, chatService.getOrCreate(order.getBuyer(), order.getSeller()));
+    }
+
 
     private OrderResponse toResponse(Order order) {
         return toOrderResponse(order, null);

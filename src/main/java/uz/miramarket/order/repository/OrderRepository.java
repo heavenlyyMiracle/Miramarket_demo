@@ -12,6 +12,7 @@ import uz.miramarket.user.domain.User;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
     @EntityGraph(attributePaths = {"buyer", "seller"})
@@ -42,5 +43,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findDetailedById(Long id);
 
 
+    @EntityGraph(attributePaths = {"listing", "buyer", "seller"})
+    Optional<Order> findByBuyerIdAndIdempotencyKey(String buyerId, UUID idempotencyKey);
 
+
+    UUID id(Long id);
 }

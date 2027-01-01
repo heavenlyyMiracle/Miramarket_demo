@@ -9,9 +9,15 @@ import uz.miramarket.user.domain.User;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", uniqueConstraints = {
+        @UniqueConstraint(
+                name = "uk_order_buyer_idempotency",
+                columnNames = {"buyer_id", "idempotency_key"}
+        )
+})
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -76,6 +82,9 @@ public class Order {
 
     @Version
     private Long version;
+
+    @Column(name = "idempotency_key", nullable = false, updatable = false)
+    private UUID idempotencyKey;
 
 
 
