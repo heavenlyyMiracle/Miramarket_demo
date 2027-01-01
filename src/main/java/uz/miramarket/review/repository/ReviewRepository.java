@@ -10,6 +10,7 @@ import uz.miramarket.review.api.SellerRatingResponse;
 import uz.miramarket.review.domain.Review;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
 
@@ -32,4 +33,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     WHERE r.seller.id = :sellerId
     """)
     SellerRatingResponse getSellerRating(@Param("sellerId") String sellerId);
+
+
+    @Query("""
+    select r.rating from Review r where r.order.id = :id
+""")
+    Optional<Integer> findRatingByOrderId(Long id);
+
+
 }

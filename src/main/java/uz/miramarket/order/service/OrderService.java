@@ -164,7 +164,13 @@ public class OrderService {
             throw new OrderForbiddenException("You are not allowed to view this order");
         }
 
-        return toResponse(order);
+        Integer rating = null;
+
+        if (order.getStatus() == OrderStatus.COMPLETED) {
+            rating = reviewRepository.findRatingByOrderId(order.getId()).orElse(null);
+        }
+
+        return toOrderResponse(order, rating);
 
     }
 
