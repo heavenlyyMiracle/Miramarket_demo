@@ -37,7 +37,7 @@ public class Review {
 
     private int rating;
 
-    @Column(nullable = false, updatable = false, length = 300)
+    @Column(updatable = false, length = 300)
     private String text;
 
     @CreationTimestamp

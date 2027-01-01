@@ -5,7 +5,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.resilience.annotation.Retryable;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +25,7 @@ import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.order.repository.OrderRepository;
 import uz.miramarket.review.domain.Review;
 import uz.miramarket.review.repository.ReviewRepository;
+import uz.miramarket.user.domain.Role;
 import uz.miramarket.user.domain.User;
 import uz.miramarket.user.service.UserService;
 import uz.miramarket.wallet.domain.Wallet;
@@ -34,6 +34,8 @@ import uz.miramarket.wallet.service.WalletService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -153,8 +155,17 @@ public class OrderService {
         throw new OrderForbiddenException("Not an order participant");
     }
 
+    @Transactional(readOnly = true)
     public OrderResponse getById(Long id, Authentication authentication) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+
+        Order order = orderRepository.findDetailedById(id).orElseThrow(() -> new OrderNotFoundException("order not found"));
+
+        if (!hasAccess(authentication, order)) {
+            throw new OrderForbiddenException("You are not allowed to view this order");
+        }
+
+        return toResponse(order);
+
     }
 
     @Transactional
@@ -211,7 +222,6 @@ public class OrderService {
         return toResponse(order);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Page<OrderResponse> getByStatus(String status, Pageable pageable, Authentication authentication) {
         if (!OrderStatus.DISPUTED.name().equals(status)) {
@@ -221,7 +231,6 @@ public class OrderService {
                 .map(this::toResponse);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public OrderResponse resolve(Long id, ResolveDisputeRequest request, Authentication authentication) {
         Order order = getById(id);
@@ -246,6 +255,18 @@ public class OrderService {
 
     private CreateOrderResponse toResponse(Order order, Chat chat) {
         return new CreateOrderResponse(toResponse(order), chat.getId().toString());
+    }
+
+    private boolean hasAccess(Authentication authentication, Order order) {
+
+        boolean isAdmin = authentication.getAuthorities().stream().anyMatch(authority -> Objects.equals(authority.getAuthority(), Role.ROLE_ADMIN.name()));
+
+        if (isAdmin) {
+            return true;
+        }
+        String username = authentication.getName();
+
+        return order.getBuyer().getUsername().equals(username) || order.getSeller().getUsername().equals(username);
     }
 
     private OrderResponse toResponse(Order order) {

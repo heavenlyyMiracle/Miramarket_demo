@@ -11,6 +11,7 @@ import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.user.domain.User;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
     @EntityGraph(attributePaths = {"buyer", "seller"})
@@ -35,4 +36,11 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         order by o.updatedAt, o.id
         """)
     Page<Order> findForReview(OrderStatus status, String admin, Pageable pageable);
+
+
+    @EntityGraph(attributePaths ={"buyer", "seller"})
+    Optional<Order> findDetailedById(Long id);
+
+
+
 }
