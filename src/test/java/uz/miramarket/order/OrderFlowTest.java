@@ -76,7 +76,7 @@ class OrderFlowTest {
                 .commissionRate(BigDecimal.TEN).price(price).status(ListingStatus.ACTIVE).build();
         em.persist(listing);
         var auth = new TestingAuthenticationToken(buyer.getUsername(), null);
-        var id = orders.create(new CreateOrderRequest(listing.getId(), 1, price), auth).order().id();
+        var id = orders.create(new CreateOrderRequest(listing.getId(), 1, price), auth, UUID.randomUUID()).order().id();
         orders.deliver(id, new TestingAuthenticationToken(seller.getUsername(), null));
         orders.confirm(id, auth);
         em.flush();
@@ -94,6 +94,8 @@ class OrderFlowTest {
         em.clear();
         mvc.perform(get("/api/orders/mine?side=buyer").header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].reviewRating").value(4));
+        mvc.perform(get("/api/orders/{id}", id).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewRating").value(4));
         mvc.perform(get(sellerUrl + "/rating").header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.reviewCount").value(1))
                 .andExpect(jsonPath("$.averageRating").value(4.0));
@@ -138,10 +140,21 @@ class OrderFlowTest {
         em.flush();
         em.clear();
 
-        var purchase = orders.create(new CreateOrderRequest(listing.getId(), 2, new BigDecimal("5000")), buyerAuth);
+        var key = UUID.randomUUID();
+        var purchase = orders.create(new CreateOrderRequest(listing.getId(), 2, new BigDecimal("5000")), buyerAuth, key);
         var order = purchase.order();
         em.flush();
         em.clear();
+        mvc.perform(post("/api/orders")
+                        .header("Authorization", "Bearer " + jwt.generateAccessToken(buyer))
+                        .header("Idempotency-Key", key.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"listingId":%d,"quantity":2,"expectedUnitPrice":5000}
+                                """.formatted(listing.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.order.id").value(order.id()))
+                .andExpect(jsonPath("$.chatId").value(purchase.chatId()));
         assertEquals(ListingStatus.OUT_OF_STOCK, em.find(Listing.class, listing.getId()).getStatus());
         assertEquals(new BigDecimal("10000.00"), em.find(Wallet.class, wallet.getId()).getBalance());
         assertEquals(new BigDecimal("10000.00"), orders.getSalesSummary(sellerAuth).held());
@@ -221,7 +234,7 @@ class OrderFlowTest {
         em.persist(listing);
         em.flush();
 
-        var purchase = orders.create(new CreateOrderRequest(listing.getId(), 1, price), buyerAuth);
+        var purchase = orders.create(new CreateOrderRequest(listing.getId(), 1, price), buyerAuth, UUID.randomUUID());
         var orderId = purchase.order().id();
         var chat = em.find(Chat.class, UUID.fromString(purchase.chatId()));
         assertEquals(chat.getId(), chats.getOrCreate(seller, buyer).getId());
@@ -296,10 +309,10 @@ class OrderFlowTest {
         em.persist(listing);
         em.flush();
         var request = new CreateOrderRequest(listing.getId(), 1, price);
-        Long id = orders.create(request, buyerAuth).order().id();
+        Long id = orders.create(request, buyerAuth, UUID.randomUUID()).order().id();
         em.flush();
         em.clear();
-        Long otherId = orders.create(request, buyerAuth).order().id();
+        Long otherId = orders.create(request, buyerAuth, UUID.randomUUID()).order().id();
         String path = "/api/orders/" + id;
         String queue = "/api/admin/orders?status=DISPUTED";
         String resolve = "/api/admin/orders/" + id + "/resolve";
@@ -373,7 +386,7 @@ class OrderFlowTest {
 
         var request = new CreateOrderRequest(listing.getId(), 1, new BigDecimal("5000.00"));
         var auth = new TestingAuthenticationToken(buyer.getUsername(), null);
-        assertThrows(ListingConflictException.class, () -> orders.create(request, auth));
+        assertThrows(ListingConflictException.class, () -> orders.create(request, auth, UUID.randomUUID()));
         assertEquals(new BigDecimal("20000.00"), em.find(Wallet.class, wallet.getId()).getBalance());
         assertEquals(2, em.find(Listing.class, listing.getId()).getQuantity());
     }

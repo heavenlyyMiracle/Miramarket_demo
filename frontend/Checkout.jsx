@@ -1,19 +1,22 @@
 import React, { useEffect, useState } from "react";
 import { Minus, Plus, Wallet } from "lucide-react";
-import { account, orders } from "./api";
+import { account } from "./api";
+import { checkoutFor } from "./purchase.js";
 import { Modal } from "./MarketUI";
 import { money, quote } from "./money.js";
 import "./orders.css";
 
-export default function Checkout({ item, close, expired, purchased, openOrders, reload }) {
+export default function Checkout({ buyerId, item, close, expired, purchased, openOrders, reload }) {
+  const [checkout] = useState(() => checkoutFor(buyerId, item.id));
   const [quantity, setQuantity] = useState("1");
   const [balance, setBalance] = useState(null);
   const [attempt, retry] = useState(0);
-  const [phase, setPhase] = useState("loading");
-  const busy = phase === "sending";
+  const [phase, setPhase] = useState(checkout.pending ? "uncertain" : "loading");
+  const busy = phase === "sending" || phase === "resending";
   const locked = busy || phase === "uncertain" || phase === "stale";
 
   useEffect(() => {
+    if (checkout.pending) return;
     let live = true;
     account("balance").then(wallet => {
       if (!live) return;
@@ -34,15 +37,33 @@ export default function Checkout({ item, close, expired, purchased, openOrders, 
 
   async function buy(event) {
     event.preventDefault();
-    if (disabled) return;
-    setPhase("sending");
+    if (disabled && phase !== "uncertain") return;
+    setPhase(checkout.pending ? "resending" : "sending");
     try {
-      const { order } = await orders("", { listingId:item.id, quantity:count, expectedUnitPrice:item.price });
-      purchased(order);
+      const order = await checkout.submit(count, item.price);
+      if (order) purchased(order);
     } catch (e) {
       if (e.message === "expired" || e.status === 401) return expired();
-      setPhase([400, 403, 404, 409].includes(e.status) ? "stale" : "uncertain");
+      setPhase(checkout.pending ? "uncertain" : "stale");
     }
+  }
+
+  if (phase === "uncertain" || phase === "resending") {
+    const { quantity, expectedUnitPrice } = checkout.pending;
+    const { total } = quote(expectedUnitPrice, quantity, quantity, null);
+    return <Modal title="Подтверждение оплаты" close={close} busy={busy}>
+      <div className="order-retry">
+        <div className="order-summary">
+          <strong>{item.title}</strong>
+          <p>{quantity} шт. × {money(expectedUnitPrice)} · {money(total)}</p>
+        </div>
+        <p role="status">{busy ? "Ждём ответ сервера…" :
+          "Не удалось получить ответ. Если заказ уже оформлен, повторного списания не будет. Иначе вы заплатите " + money(total) + "."}</p>
+        <button className="primary" disabled={busy} onClick={buy}>Повторить запрос</button>
+        <button className="secondary" disabled={busy} onClick={openOrders}>Проверить покупки</button>
+        {!busy && <button className="restart" onClick={() => { checkout.reset(); reload(); }}>Покупки проверены. Начать новый заказ</button>}
+      </div>
+    </Modal>;
   }
 
   return <Modal title="Оформление заказа" close={close} busy={busy}>
@@ -73,9 +94,6 @@ export default function Checkout({ item, close, expired, purchased, openOrders, 
       {phase === "offline" ? <>
         <p role="alert">Не удалось проверить баланс.</p>
         <button type="button" className="secondary" onClick={() => { setPhase("loading"); retry(n => n+1); }}>Проверить снова</button>
-      </> : phase === "uncertain" ? <>
-        <p role="alert">Нет подтверждения оплаты. Проверьте покупки перед повторным заказом.</p>
-        <button type="button" className="secondary" onClick={openOrders}>Проверить покупки</button>
       </> : phase === "stale" ? <>
         <p role="alert">Заказ не оформлен. Проверьте актуальную цену, наличие и баланс.</p>
         <button type="button" className="secondary" onClick={reload}>Обновить объявление</button>

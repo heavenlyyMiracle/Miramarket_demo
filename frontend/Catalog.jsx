@@ -343,7 +343,7 @@ export default function Catalog({ children, user, openAccount, renderProfile, de
     </div>}
     {viewingChats && <Chats key={user?.id} user={user} orderId={destination.orderId} navigate={visit} openAccount={openAccount} />}
     {viewingOrders && <Orders key={catalogPath({...destination, chatOrderId:null})} user={user} openAccount={openAccount} notice={destination.notice}
-      chatOrderId={destination.chatOrderId} chatOrder={destination.order}
+      orderId={destination.orderId} chatOrderId={destination.chatOrderId} chatOrder={destination.order}
       side={destination.side} page={destination.page} navigate={visit} />}
     {board?.mode === "admin" && user && !canEdit
       ? <div className="wrap empty">Модерация доступна только администраторам.

@@ -22,14 +22,16 @@ export function catalogPath(next) {
     if (next.side === "seller") params.set("side", "seller");
     if (next.page > 1) params.set("page", next.page);
     if (next.chatOrderId) params.set("chat", next.chatOrderId);
-    return sections.orders + (params.size ? "?" + params : "");
+    const path = sections.orders + (next.orderId ? "/" + next.orderId : "");
+    return path + (params.size ? "?" + params : "");
   }
   return sections[next?.mode] || (next?.game ? gameUrl(next.game, next.categorySlug) : "/");
 }
 
 export function catalogDestination(path = location.pathname, search = location.search) {
   if (productAddress(path)) return null;
-  const section = Object.keys(sections).find(key => sections[key] === path.replace(/\/$/, ""));
+  const detailId = orderNumber(path.match(/^\/me\/orders\/(\d+)\/?$/)?.[1]);
+  const section = detailId ? "orders" : Object.keys(sections).find(key => sections[key] === path.replace(/\/$/, ""));
   if (section === "chats") {
     const orderId = orderNumber(new URLSearchParams(search).get("order"));
     return orderId ? { mode:section, orderId } : { mode:section };
@@ -39,7 +41,8 @@ export function catalogDestination(path = location.pathname, search = location.s
     const page = Number(params.get("page"));
     const chatOrderId = orderNumber(params.get("chat"));
     return { mode:section, side:params.get("side") === "seller" ? "seller" : "buyer",
-      ...(chatOrderId && {chatOrderId}),
+      ...(detailId && {orderId:detailId}),
+      ...(chatOrderId && (!detailId || detailId === chatOrderId) && {chatOrderId}),
       page:Number.isInteger(page) && page > 0 && page <= 2147483647 ? page : 1 };
   }
   if (section) return {mode:section};

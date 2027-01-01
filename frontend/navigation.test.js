@@ -84,3 +84,16 @@ test("invalid counts and unsafe totals cannot be paid", () => {
   }
   assert.equal(quote(100000000, 2147483647, 2147483647, 0).total, null);
 });
+
+test("order details keep list context and only open the matching chat", () => {
+  for (const dest of [
+    {mode:"orders", orderId:42, side:"buyer", page:1},
+    {mode:"orders", orderId:42, side:"seller", page:3, chatOrderId:42},
+  ]) {
+    assert.deepEqual(parse(catalogPath(dest)), dest);
+  }
+  assert.deepEqual(parse("/me/orders/42/?chat=41"), {mode:"orders", orderId:42, side:"buyer", page:1});
+  for (const id of ["-1", "0", "42/messages", "2e2", "9007199254740992"]) {
+    assert.equal(parse("/me/orders/" + id), null);
+  }
+});

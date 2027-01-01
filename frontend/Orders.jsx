@@ -1,16 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MessageCircle, Package, RefreshCw, ShoppingBag, Star, Store } from "lucide-react";
+import OrderDetails, { orderDate, OrderStatus } from "./OrderDetails";
+import OrderLink from "./OrderLink";
 import OrderChat from "./OrderChat";
 import { ReviewDialog, Stars } from "./Reviews";
 import { orders } from "./api";
 import { Modal } from "./MarketUI";
 import { money } from "./money.js";
 import "./orders.css";
-
-const labels = {
-  IN_PROGRESS: "В работе", DELIVERED: "Передан", COMPLETED: "Завершён",
-  DISPUTED: "Открыт спор", CANCELLED: "Отменён",
-};
 
 function SalesSummary({ revision }) {
   const [summary, set] = useState(null);
@@ -29,12 +26,31 @@ function SalesSummary({ revision }) {
   </div>;
 }
 
-function OrderRow({ order, selling, select, openChat, review, showReviews }) {
-  const actionable = selling ? order.status === "IN_PROGRESS" : order.status === "DELIVERED";
-  const date = new Date(order.createdAt).toLocaleString("ru-RU", { dateStyle:"medium", timeStyle:"short" });
+function OrderState({ order, user, select, review, showReviews, detail }) {
+  const selling = user.id === order.sellerId;
+  const buying = user.id === order.buyerId;
+  const deliver = selling && order.status === "IN_PROGRESS";
+  const confirm = buying && order.status === "DELIVERED";
+  return <div className="order-state">
+    {!detail && <OrderStatus status={order.status} />}
+    {order.reviewRating ? <button className="order-rating" onClick={showReviews}>
+      {buying ? "Ваша оценка" : "Оценка покупателя"} <Stars rating={order.reviewRating} />
+    </button> : buying && order.status === "COMPLETED" &&
+      <button className="secondary" onClick={() => review(order)}><Star size={17} />Оставить отзыв</button>}
+    {buying && order.status === "IN_PROGRESS" && <small>Ожидайте передачи товара</small>}
+    {selling && order.status === "DELIVERED" && <small>Ожидаем подтверждения покупателя</small>}
+    {(deliver || confirm) && <button className="primary" onClick={() => select({order, action:deliver ? "deliver" : "confirm"})}>
+      {deliver ? "Я передал товар" : "Подтвердить получение"}
+    </button>}
+    {detail && confirm && <button className="danger" onClick={() => select({order, action:"dispute"})}>Открыть спор</button>}
+  </div>;
+}
+
+function OrderRow({ order, selling, openChat, showReviews, navigate, side, page, children }) {
   return <div className="order-row">
     <div>
-      <div className="order-meta">№{order.id} · {date}</div>
+      <div className="order-meta"><OrderLink orderId={order.id} navigate={navigate} side={side} page={page} />
+        {orderDate(order.createdAt)}</div>
       <h2>{order.title}</h2>
       {selling ? <p>Покупатель {order.buyerUsername}</p> :
         <p>Продавец <button className="review-link" onClick={showReviews}>{order.sellerUsername}</button></p>}
@@ -47,24 +63,13 @@ function OrderRow({ order, selling, select, openChat, review, showReviews }) {
       <strong>{money(order.totalPrice)}</strong>
       <p>{order.quantity} шт. × {money(order.unitPrice)}</p>
     </div>
-    <div className="order-state">
-      <span data-state={order.status}>{labels[order.status] || order.status}</span>
-      {order.reviewRating ? <button className="order-rating" onClick={showReviews}>
-        {selling ? "Оценка покупателя" : "Ваша оценка"} <Stars rating={order.reviewRating} />
-      </button> : !selling && order.status === "COMPLETED" &&
-        <button className="secondary" onClick={review}><Star size={17} />Оставить отзыв</button>}
-      {!selling && order.status === "IN_PROGRESS" && <small>Ожидайте передачи товара</small>}
-      {selling && order.status === "DELIVERED" && <small>Ожидаем подтверждения покупателя</small>}
-      {actionable && <button className="primary" onClick={() => select(order)}>
-        {selling ? "Я передал товар" : "Подтвердить получение"}
-      </button>}
-    </div>
+    {children}
   </div>;
 }
 
-export default function Orders({ user, openAccount, notice, navigate, side = "buyer", page = 1, chatOrderId, chatOrder }) {
-  const turn = page => navigate({ mode:"orders", side, page });
-  const openChat = order => navigate({mode:"orders", side, page, chatOrderId:order.id, order});
+export default function Orders({ user, openAccount, notice, navigate, side = "buyer", page = 1, orderId, chatOrderId, chatOrder }) {
+  const turn = page => navigate({ mode:"orders", side, page, orderId });
+  const openChat = order => navigate({mode:"orders", side, page, orderId, chatOrderId:order.id, order});
   const [result, set] = useState(null);
   const [revision, refresh] = useState(0);
   const [selected, select] = useState(null);
@@ -72,34 +77,45 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
   const [busy, wait] = useState(false);
   const [message, note] = useState(notice);
   const [error, warn] = useState("");
+  const [loadError, setLoadError] = useState("");
   const selling = side === "seller";
+  const delivering = selected?.action === "deliver";
+  const disputing = selected?.action === "dispute";
   useEffect(() => {
     if (!user) return;
     let live = true;
     set(null);
-    orders("/mine?" + new URLSearchParams({ side, page, size:10 })).then(data => {
-      if (live) set(data);
+    setLoadError("");
+    const path = orderId ? "/" + orderId : "/mine?" + new URLSearchParams({ side, page, size:10 });
+    orders(path).then(data => {
+      if (live) set(orderId ? {items:[data]} : data);
     }).catch(e => {
       if (!live) return;
       if (e.message === "expired" || e.status === 401) openAccount("expired");
-      else set(false);
+      else setLoadError(!orderId ? "Не удалось загрузить заказы." :
+        e.status === 403 ? "У вас нет доступа к этому заказу." :
+        e.status === 404 ? "Заказ не найден." : "Не удалось загрузить заказ.");
     });
     return () => { live = false; };
-  }, [user, side, page, revision]);
+  }, [user, side, page, orderId, revision]);
 
   function close() {
     select(null);
     warn("");
   }
 
-  async function submit() {
+  async function submit(event) {
+    event.preventDefault();
     if (busy) return;
+    const reason = event.currentTarget.elements.reason?.value.trim();
+    if (disputing && !reason) return warn("Опишите причину спора.");
     wait(true);
     warn("");
     try {
-      const { order:updated } = await orders("/" + selected.id + (selling ? "/deliver" : "/confirm"), undefined, "POST");
+      const response = await orders("/" + selected.order.id + "/" + selected.action, disputing ? {reason} : undefined, "POST");
+      const updated = disputing ? response : response.order;
       set(current => ({ ...current, items: current.items.map(o => o.id === updated.id ? updated : o) }));
-      note("Заказ №" + updated.id + (selling ? " передан. Ожидаем подтверждения покупателя." : " завершён."));
+      note(disputing ? "Спор передан администратору." : "Заказ №" + updated.id + (delivering ? " передан. Ожидаем подтверждения покупателя." : " завершён."));
       close();
     } catch (e) {
       if (e.message === "expired" || e.status === 401) return openAccount("expired");
@@ -111,30 +127,41 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
   if (!user) return <div className="wrap empty"><Package />Войдите, чтобы посмотреть заказы.
     <button onClick={() => openAccount("login")}>Войти</button></div>;
 
+  const currentOrder = orderId && result?.items[0];
+  const listSide = currentOrder?.sellerId === user.id ? "seller" : currentOrder?.buyerId === user.id ? "buyer" : side;
   return <div className="wrap order-page">
-    <div className="line"><h1>Мои заказы</h1>
-      <button className="secondary" aria-label="Обновить заказы" disabled={result === null}
+    {orderId && <button className="order-back" onClick={() => navigate({mode:"orders", side:listSide, page})}>
+      <ChevronLeft />Мои заказы
+    </button>}
+    <div className="line"><h1>{orderId ? "Заказ №" + orderId : "Мои заказы"}</h1>
+      <button className="secondary" aria-label={orderId ? "Обновить заказ" : "Обновить заказы"} disabled={!result && !loadError}
         onClick={() => { note(""); refresh(n => n + 1); }}><RefreshCw /></button>
     </div>
-    <div className="order-tabs">
+    {!orderId && <div className="order-tabs">
       {["buyer","seller"].map(value => <button key={value} aria-pressed={side === value}
         onClick={() => { if (side !== value || page !== 1) navigate({mode:"orders", side:value}); }}>
         {value === "buyer" ? <><ShoppingBag />Покупки</> : <><Store />Продажи</>}
       </button>)}
-    </div>
+    </div>}
     {message && <div className="order-notice" role="status"><Check />{message}</div>}
-    {selling && <SalesSummary revision={revision} />}
-    {result === null ? <div className="empty" role="status">Загружаем заказы…</div>
-      : !result ? <div className="empty" role="alert">Не удалось загрузить заказы.
+    {!orderId && selling && <SalesSummary revision={revision} />}
+    {loadError ? <div className="empty" role="alert">{loadError}
         <button onClick={() => refresh(n => n + 1)}>Повторить</button></div>
+      : !result ? <div className="empty" role="status">{orderId ? "Загружаем заказ…" : "Загружаем заказы…"}</div>
       : !result.items.length ? <div className="empty"><Package />
         {page > 1 ? "На этой странице нет заказов" : selling ? "Пока нет продаж" : "Пока нет покупок"}
         {page > 1 ? <button onClick={() => turn(1)}>На первую страницу</button>
           : <button onClick={() => navigate(selling ? {mode:"mine"} : null)}>
             {selling ? "Мои объявления" : "Перейти в каталог"}</button>}
       </div>
-      : result.items.map(order => <OrderRow key={order.id} order={order} selling={selling} select={select} openChat={openChat}
-        review={() => review(order)} showReviews={() => navigate({mode:"seller", username:order.sellerUsername, reviews:true})} />)}
+      : result.items.map(order => {
+        const showReviews = () => navigate({mode:"seller", username:order.sellerUsername, reviews:true});
+        const state = <OrderState order={order} user={user} select={select} review={review} showReviews={showReviews} detail={!!orderId} />;
+        return orderId ? <OrderDetails key={order.id} order={order} user={user} openChat={openChat} showReviews={showReviews}>
+          {state}
+        </OrderDetails> : <OrderRow key={order.id} order={order} selling={selling} openChat={openChat} showReviews={showReviews}
+          navigate={navigate} side={side} page={page}>{state}</OrderRow>;
+      })}
     {result?.maxPage > 1 && result.items.length > 0 && <div className="tools">
       <button aria-label="Назад" disabled={page === 1} onClick={() => turn(page - 1)}><ChevronLeft /></button>
       {page} / {result.maxPage}
@@ -147,22 +174,30 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
         note("Отзыв по заказу №" + reviewOrder.id + " опубликован.");
         review(null);
       }} />}
-    {chatOrderId && <OrderChat key={chatOrderId} orderId={chatOrderId} user={user}
+    {chatOrderId && <OrderChat navigate={next => navigate(next.orderId === chatOrderId ? {...next, side, page} : next)} key={chatOrderId} orderId={chatOrderId} user={user}
       order={chatOrder || result?.items?.find(o => o.id === chatOrderId)}
       onOrderChange={() => refresh(n => n + 1)}
       close={() => turn(page)} expired={() => openAccount("expired")} />}
-    {selected && <Modal title={selling ? "Товар передан?" : "Товар получен?"} busy={busy} close={close}>
-      <fieldset disabled={busy}>
-        <div className="order-summary"><strong>{selected.title}</strong>
-          <p>№{selected.id} · {selected.quantity} шт. · {money(selected.totalPrice)}</p></div>
-        <p>{selling ? "Подтвердите, что вы передали покупателю весь заказ."
-          : "Проверьте товар перед подтверждением. Заказ завершится. Выплата продавцу запланирована через 7 дней."}</p>
-        {error ? <>
-          <p role="alert">{error}</p>
-          <button className="secondary" onClick={() => { close(); note(""); refresh(n => n + 1); }}>Обновить список</button>
-        </> : <button className="primary" onClick={submit}>{busy ? "Сохраняем…" : selling ? "Да, передал" : "Да, получил"}</button>}
-        <button onClick={close}>Отмена</button>
-      </fieldset>
+    {selected && <Modal title={disputing ? "Открыть спор" : delivering ? "Товар передан?" : "Товар получен?"} busy={busy} close={close}>
+      <form onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="order-summary"><strong>{selected.order.title}</strong>
+            <p>№{selected.order.id} · {selected.order.quantity} шт. · {money(selected.order.totalPrice)}</p></div>
+          {disputing ? <>
+            <p>Администратор увидит причину спора и переписку по этому заказу.</p>
+            <label>Причина спора
+              <textarea name="reason" rows={4} required maxLength={2000} placeholder="Расскажите, что произошло"
+                onChange={() => warn("")} />
+            </label>
+          </> : <p>{delivering ? "Подтвердите, что вы передали покупателю весь заказ."
+            : "Проверьте товар перед подтверждением. Заказ завершится. Выплата продавцу запланирована через 7 дней."}</p>}
+          {error ? <>
+            <p role="alert">{error}</p>
+            <button type="button" className="secondary" onClick={() => { close(); note(""); refresh(n => n + 1); }}>Обновить</button>
+          </> : <button className="primary">{busy ? "Сохраняем…" : disputing ? "Передать спор администратору" : delivering ? "Да, передал" : "Да, получил"}</button>}
+          <button type="button" onClick={close}>Отмена</button>
+        </fieldset>
+      </form>
     </Modal>}
   </div>;
 }

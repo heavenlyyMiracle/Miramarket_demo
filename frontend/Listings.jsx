@@ -372,7 +372,7 @@ export function ProductPage({ product, user, navigate, back, openAccount, change
           <p>Объявление № {item.id} · {new Date(item.createdAt).toLocaleDateString("ru-RU")}</p>
         </div>
         <ProductReviews item={item} navigate={navigate} expired={expired} />
-        {action === "buy" && <Checkout item={item} close={() => show(null)} expired={expired}
+        {action === "buy" && <Checkout buyerId={user.id} item={item} close={() => show(null)} expired={expired}
           reload={() => { show(null); retry(n => n + 1); }}
           openOrders={() => navigate({mode:"orders"})}
           purchased={order => navigate({mode:"orders", chatOrderId:order.id, order,

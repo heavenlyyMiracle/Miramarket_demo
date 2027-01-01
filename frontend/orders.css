@@ -27,8 +27,8 @@
 .order-row details p { white-space:pre-wrap; margin-top:8px }
 .order-price strong { font-size:18px }
 .order-state { display:grid; justify-items:end; gap:6px }
-.order-state [data-state] { border-radius:12px; padding:5px 12px; color:var(--blue); background:#428aff1c; font-size:13px; font-weight:700 }
-.order-state [data-state=COMPLETED], .order-notice { background:#28cc951c; color:#64e0b1 }
+.order-badge { border-radius:12px; padding:5px 12px; color:var(--blue); background:#428aff1c; font-size:13px; font-weight:700 }
+.order-badge[data-state=COMPLETED], .order-notice { background:#28cc951c; color:#64e0b1 }
 .order-state .primary { font-size:14px; height:42px; border-radius:12px }
 .order-notice,.order-totals div { padding:16px; border-radius:14px }
 .order-totals { grid-template-columns:repeat(3, minmax(0,1fr)) }
@@ -48,11 +48,51 @@
 .order-amounts strong { font-size:21px }
 .order-amounts .line + .line,.order-state small { font-size:13px; color:var(--muted) }
 .order-state small { text-align:right }
-.order-state [data-state=DELIVERED] { color:#ffcb7b; background:#ffae251a }
-.order-state [data-state=DISPUTED],.order-state [data-state=CANCELLED] { color:#ff96a2; background:#fa688219 }
+.order-badge[data-state=DELIVERED] { color:#ffcb7b; background:#ffae251a }
+.order-badge[data-state=DISPUTED],.order-badge[data-state=CANCELLED] { color:#ff96a2; background:#fa688219 }
 .order-form button:disabled { cursor:not-allowed }
 .order-form .secondary { min-height:44px }
 @media(max-width:760px) {
   .order-state small { text-align:left }
   .order-state { border-top:1px solid var(--edge); padding-top:12px }
+}
+
+.order-retry { display:grid; gap:14px }
+.order-retry .restart { font-size:13px; color:var(--muted); padding:6px }
+.order-link,.order-back { color:var(--blue); text-decoration:none; font-weight:750; font-size:14px }
+.order-link { display:inline-flex; gap:2px; align-items:center; flex:none; white-space:nowrap }
+.order-link svg { width:15px; height:15px }
+.order-link:hover,.order-back:hover { text-decoration:underline }
+.order-back { justify-self:start }
+.order-row .order-meta,.order-info .order-meta,.order-text h3 { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.order-details { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); gap:16px; align-items:start; grid-template-rows:auto 1fr }
+.order-info,.order-receipt { border:1px solid var(--edge); border-radius:20px; background:var(--panel); padding:24px; min-width:0 }
+.order-info .order-meta svg,.order-text svg { color:var(--blue) }
+.order-info > .line { flex-wrap:wrap; gap:8px }
+.market .order-info h2 { margin-top:12px }
+.order-people { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:20px }
+.order-people small { display:block; color:var(--muted); margin-bottom:4px }
+.order-people button { text-align:left; overflow-wrap:anywhere }
+.order-info .order-text,.order-total,.order-dates { border-top:1px solid var(--edge); padding-top:18px }
+.order-info .order-text { margin-top:22px }
+.order-text h3 { margin:0 0 8px; font-size:16px }
+.order-text p { color:#c6cbd8; line-height:1.65; white-space:pre-wrap }
+.order-text p + h3 { margin-top:18px }
+.order-receipt,.order-dates { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; font-size:14px }
+.order-receipt .line { flex-wrap:wrap; gap:6px 12px }
+.order-receipt .line span,.order-dates { color:var(--muted) }
+.order-total { font-size:17px }
+.order-total strong { font-size:23px; letter-spacing:-.03em }
+.order-receipt { grid-column:2; grid-row:1 / span 2 }
+.order-receipt .order-state { justify-items:stretch; gap:10px; border:none; padding:0 }
+.order-receipt .order-state:empty { display:none }
+.order-receipt .order-state small { text-align:left }
+.order-receipt .danger { font-size:14px; padding:6px }
+.order-dates { gap:6px; font-size:13px }
+.order-dates time { color:#c6cbd8 }
+@media(max-width:760px) {
+  .order-details { grid-template-columns:minmax(0,1fr); gap:14px }
+  .order-receipt { grid-column:1; grid-row:2 }
+  .order-info,.order-receipt { padding:17px }
+  .order-page { padding-top:20px }
 }

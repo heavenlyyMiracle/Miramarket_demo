@@ -130,7 +130,7 @@ export default function Chats({ user, orderId, navigate, openAccount }) {
         <button className="chat-back" aria-label="К списку чатов" onClick={back}><ArrowLeft /></button>
         {active && <><Initial name={active.username} /><h2>{active.username}</h2></>}
       </div>
-      {active ? <OrderChat key={orderId || active.orders[0].id} orderId={orderId || active.orders[0].id}
+      {active ? <OrderChat navigate={navigate} key={orderId || active.orders[0].id} orderId={orderId || active.orders[0].id}
           user={user} onLatest={update} drafts={drafts.current} partnerId={activeId} expired={() => openAccount("expired")} />
         : <div className="chat-empty"><MessagesSquare size={40} />
         {status === "loading" ? "Загружаем переписку…" : status === "error" ?

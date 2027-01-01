@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CircleCheck, MessageCircle, PackageCheck, Send, ShieldCheck, ShoppingBag } from "lucide-react";
 import { orders } from "./api";
 import { isOrderEvent } from "./chatList";
+import OrderLink from "./OrderLink";
 import { Modal } from "./MarketUI";
 import "./chat.css";
 
@@ -19,7 +20,7 @@ function errorText(error) {
   })[error.status];
 }
 
-function ChatMessage({ message, userId }) {
+function ChatMessage({ message, userId, navigate }) {
   const time = <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleString("ru-RU",
     {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</time>;
   if (isOrderEvent(message)) {
@@ -28,6 +29,7 @@ function ChatMessage({ message, userId }) {
     return <div className="chat-event">
       <Icon size={17} aria-hidden="true" />
       <span>{message.text}</span>
+      {navigate && message.orderId && <OrderLink orderId={message.orderId} navigate={navigate}>Подробнее</OrderLink>}
       {time}
     </div>;
   }
@@ -42,7 +44,7 @@ function ChatMessage({ message, userId }) {
   </div>;
 }
 
-export default function OrderChat({ orderId, order, user, close, expired, onLatest, drafts, partnerId, onOrderChange, reviewing = false }) {
+export default function OrderChat({ navigate, orderId, order, user, close, expired, onLatest, drafts, partnerId, onOrderChange, reviewing = false }) {
   const path = "/" + orderId + "/messages";
   const [messages, setMessages] = useState([]);
   const [history, setHistory] = useState(null);
@@ -186,7 +188,7 @@ export default function OrderChat({ orderId, order, user, close, expired, onLate
           <MessageCircle size={36} />Сообщений пока нет. Напишите первым!
         </div>}
         <div role="log" aria-label="Сообщения">
-          {messages.map(msg => <ChatMessage key={msg.id} message={msg} userId={user.id} />)}
+          {messages.map(msg => <ChatMessage navigate={navigate} key={msg.id} message={msg} userId={user.id} />)}
         </div>
       </div>
       {loadError && <div className="chat-error"><p role="alert">{loadError}</p>
