@@ -54,6 +54,17 @@ public class PaymentTransactionService {
                 .orElseThrow(() ->
                         new PaymentNotFoundException("Payment not found")
                 );
+        if (!payment.getStatus().equals(PaymentStatus.PENDING)) {
+            return;
+        }
+
+        if (payment.getPaymentUrl() != null) {
+            return;
+        }
+
+        if (payment.getExternalPaymentId() != null) {
+            return;
+        }
 
         payment.setExternalPaymentId(response.externalPaymentId());
         payment.setPaymentUrl(response.paymentUrl());

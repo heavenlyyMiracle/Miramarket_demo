@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uz.miramarket.common.exception.FrozenMoneyConflictException;
 import uz.miramarket.common.exception.FrozenMoneyNotFoundException;
+import uz.miramarket.listing.service.ListingService;
 import uz.miramarket.order.domain.DisputeDecision;
 import uz.miramarket.order.domain.FrozenMoney;
 import uz.miramarket.order.domain.FrozenMoneyStatus;
@@ -29,6 +30,7 @@ public class FrozenMoneyService {
 
     private final FrozenMoneyRepository frozenMoneyRepository;
     private final WalletService walletService;
+    private final ListingService listingService;
 
 
     @Transactional(readOnly = true)
@@ -96,7 +98,11 @@ public class FrozenMoneyService {
             throw new FrozenMoneyConflictException("Only held funds can be refunded");
         }
 
-        User buyer = frozenMoney.getOrder().getBuyer();
+        Order order = frozenMoney.getOrder();
+
+        listingService.restoreQuantity(order.getListing().getId(), order.getQuantity());
+
+        User buyer = order.getBuyer();
         Wallet buyersWallet = walletService.getByUsername(buyer.getUsername());
         walletService.credit(buyersWallet.getId(), frozenMoney.getAmount());
 

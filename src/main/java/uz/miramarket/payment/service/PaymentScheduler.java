@@ -10,6 +10,7 @@ import uz.miramarket.payment.repository.PaymentRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Component
 @Slf4j
@@ -25,8 +26,8 @@ public class PaymentScheduler {
 
         Instant now = Instant.now();
 
-        Instant createdAfter = now.plusSeconds(60);
-        Instant retryBefore =  now.plusSeconds(60);
+        Instant createdAfter = now.minus(10, ChronoUnit.MINUTES);
+        Instant retryBefore =  now.minus(5, ChronoUnit.MINUTES);
 
         Iterable<Payment> paymentsForRecovery = paymentRepository.findPaymentsForRecovery(PaymentStatus.PENDING, createdAfter, retryBefore, 5, PageRequest.of(0, 100));
 

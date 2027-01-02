@@ -76,4 +76,22 @@ AND l.quantity >= :quantity
 
 
     @EntityGraph(attributePaths = {"seller"})
-    Optional<Listing> findById(Long id);}
+    Optional<Listing> findById(Long id);
+
+
+    @Query("""
+        UPDATE Listing l
+        SET l.version = l.version + 1,
+            l.quantity = l.quantity + :quantity,
+            l.status = case when l.status = uz.miramarket.listing.domain.ListingStatus.OUT_OF_STOCK  then uz.miramarket.listing.domain.ListingStatus.ACTIVE else l.status end
+        WHERE l.id = :listingId
+    """)
+    @Modifying
+    int restoreQuantity(
+            @Param("listingId") Long listingId,
+            @Param("quantity") int quantity
+    );
+
+
+
+}

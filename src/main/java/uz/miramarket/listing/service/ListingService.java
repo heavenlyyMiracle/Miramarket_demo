@@ -231,5 +231,13 @@ public class ListingService {
         }
     }
 
+    @Transactional
+    public void restoreQuantity(Long listingId, int quantity) {
+        int updated  = listingRepository.restoreQuantity(listingId, quantity);
+        if (updated == 0) {
+            throw new ListingNotFoundException("Listing not found");
+        }
+    }
+
 
 }

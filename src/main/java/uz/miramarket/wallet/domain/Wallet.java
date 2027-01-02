@@ -30,6 +30,9 @@ public class Wallet {
     @JoinColumn(name = "owner_id")
     private User owner;
 
+    @Column(nullable = false, unique = true)
+    private String stripeAccountId;
+
     @CreationTimestamp
     private Instant createdAt;
 
