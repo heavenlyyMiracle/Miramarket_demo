@@ -9,5 +9,6 @@ public enum MessageType {
     ORDER_DELIVERED,
     ORDER_DISPUTED,
     DISPUTE_RESOLVED,
-    ADMIN_REPLY
+    ADMIN_REPLY,
+    ORDER_AUTO_CONFIRMED
 }

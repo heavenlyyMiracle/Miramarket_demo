@@ -1,6 +1,7 @@
 package uz.miramarket.order.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +37,8 @@ import uz.miramarket.wallet.service.WalletService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -55,6 +58,9 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ReviewRepository reviewRepository;
     private final FrozenMoneyService frozenMoneyService;
+
+    @Value("${marketplace.auto-confirm-delay}")
+    private Long autoConfirmDuration;
 
     @Retryable(
             includes = {ChatCreationConflictException.class, OrderCreationConflictException.class},
@@ -221,6 +227,10 @@ public class OrderService {
 
         order.setStatus(OrderStatus.DELIVERED);
 
+        Duration duration = Duration.ofHours(autoConfirmDuration);
+
+        order.setAutoConfirmAt(Instant.now().plus(duration));
+
         Chat chat = chatService.recordDelivery(order);
         return toResponse(order, chat);
     }
@@ -292,6 +302,25 @@ public class OrderService {
         chatService.recordResolution(order, userService.getByUsername(authentication.getName()));
         return toResponse(order);
     }
+
+
+    @Transactional
+    public void autoConfirm(Long orderId) {
+
+        Order order = getById(orderId);
+
+        if (order.getAutoConfirmAt() == null) return;
+        if (order.getStatus() != OrderStatus.DELIVERED) return;
+        if (order.getAutoConfirmAt().isAfter(Instant.now())) return;
+
+        order.setStatus(OrderStatus.COMPLETED);
+        order.setAutoConfirmAt(null);
+
+        frozenMoneyService.scheduleRelease(order);
+        chatService.recordAutoConfirmation(order);
+
+    }
+
 
     private CreateOrderResponse toResponse(Order order, Chat chat) {
         return new CreateOrderResponse(toResponse(order), chat.getId().toString());

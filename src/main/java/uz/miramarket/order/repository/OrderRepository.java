@@ -7,8 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import uz.miramarket.order.api.ChatOrder;
 import uz.miramarket.order.domain.Order;
+import uz.miramarket.order.domain.OrderStatus;
 import uz.miramarket.user.domain.User;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,5 +39,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Optional<Order> findByBuyerIdAndIdempotencyKey(String buyerId, UUID idempotencyKey);
 
 
-    UUID id(Long id);
+    List<Order> findTop100ByStatusAndAutoConfirmAtLessThanEqualOrderByAutoConfirmAtAsc(OrderStatus status, Instant now);
+
 }

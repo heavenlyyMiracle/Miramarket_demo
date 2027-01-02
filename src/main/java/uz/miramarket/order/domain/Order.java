@@ -86,6 +86,9 @@ public class Order {
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
+    
+    private Instant autoConfirmAt;
+
 
 
 }
