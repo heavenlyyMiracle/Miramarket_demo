@@ -23,7 +23,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> findBySeller_UsernameOrderByIdDesc(String username, Pageable pageable);
 
     @Query("""
-        select new uz.miramarket.order.api.ChatOrder(o.id, o.title, o.quantity, o.status, o.buyer.id, o.seller.id)
+        select new uz.miramarket.order.api.ChatOrder(o.id, o.title, o.quantity, o.status, o.buyer.id, o.seller.id, o.autoConfirmAt)
         from Order o
         where (o.buyer = :viewer and o.seller = :partner)
            or (o.buyer = :partner and o.seller = :viewer)

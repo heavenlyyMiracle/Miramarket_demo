@@ -1,5 +1,5 @@
 export function isOrderEvent(message) {
-  return ["ORDER_CREATED", "ORDER_DELIVERED", "ORDER_COMPLETED", "ORDER_DISPUTED", "DISPUTE_RESOLVED"].includes(message.type);
+  return ["ORDER_CREATED", "ORDER_DELIVERED", "ORDER_COMPLETED", "ORDER_AUTO_CONFIRMED", "ORDER_DISPUTED", "DISPUTE_RESOLVED"].includes(message.type);
 }
 
 // A chat belongs to the pair of users, including when they swap buyer and seller roles.

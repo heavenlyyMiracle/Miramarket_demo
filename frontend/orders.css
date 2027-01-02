@@ -49,6 +49,14 @@
 .order-amounts .line + .line,.order-state small { font-size:13px; color:var(--muted) }
 .order-state small { text-align:right }
 .order-badge[data-state=DELIVERED] { color:#ffcb7b; background:#ffae251a }
+.auto-confirm { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; padding:10px 12px;
+  background:#ffae250d; border-radius:12px; font-size:13px; color:#ffcb7b }
+.auto-confirm b,.auto-confirm span { display:flex; align-items:center; gap:6px }
+.auto-confirm span { flex-wrap:wrap; gap:4px 10px; font-variant-numeric:tabular-nums }
+.auto-confirm strong { color:white; font-size:14px }
+.auto-confirm time { font-size:12px; color:#c6cbd8 }
+.order-state .auto-confirm { width:100%; margin:4px 0 }
+.chat-action .auto-confirm { justify-content:space-between; gap:4px 14px; padding:0; background:none }
 .order-badge[data-state=DISPUTED],.order-badge[data-state=CANCELLED] { color:#ff96a2; background:#fa688219 }
 .order-form button:disabled { cursor:not-allowed }
 .order-form .secondary { min-height:44px }

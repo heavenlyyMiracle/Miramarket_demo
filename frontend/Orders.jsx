@@ -3,7 +3,8 @@ import { Check, ChevronLeft, ChevronRight, MessageCircle, Package, RefreshCw, Sh
 import OrderDetails, { orderDate, OrderStatus } from "./OrderDetails";
 import OrderLink from "./OrderLink";
 import DisputeDialog from "./DisputeDialog";
-import { canConfirm, canDispute } from "./orderActions.js";
+import { autoConfirmDeadline, canConfirm, canDispute } from "./orderActions.js";
+import AutoConfirm from "./AutoConfirm";
 import OrderChat from "./OrderChat";
 import { ReviewDialog, Stars } from "./Reviews";
 import { orders } from "./api";
@@ -40,7 +41,11 @@ function OrderState({ order, user, select, review, showReviews, detail }) {
     </button> : buying && order.status === "COMPLETED" &&
       <button className="secondary" onClick={() => review(order)}><Star size={17} />Оставить отзыв</button>}
     {buying && order.status === "IN_PROGRESS" && <small>Ожидайте передачи товара</small>}
-    {selling && order.status === "DELIVERED" && <small>Ожидаем подтверждения покупателя</small>}
+    <AutoConfirm order={order} />
+    {selling && order.status === "DELIVERED" && autoConfirmDeadline(order) === null &&
+      <small>Ожидаем подтверждения покупателя</small>}
+    {detail && confirm && autoConfirmDeadline(order) !== null &&
+      <small>Проверьте товар. Если что-то не так, откройте спор, чтобы остановить автоподтверждение.</small>}
     {(deliver || confirm) && <button className="primary" onClick={() => select({order, action:deliver ? "deliver" : "confirm"})}>
       {deliver ? "Я передал товар" : "Подтвердить получение"}
     </button>}
@@ -83,12 +88,12 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
   const selling = side === "seller";
   const delivering = selected?.action === "deliver";
   const disputing = selected?.action === "dispute";
+  const path = orderId ? "/" + orderId : "/mine?" + new URLSearchParams({ side, page, size:10 });
   useEffect(() => {
     if (!user) return;
     let live = true;
     set(null);
     setLoadError("");
-    const path = orderId ? "/" + orderId : "/mine?" + new URLSearchParams({ side, page, size:10 });
     orders(path).then(data => {
       if (live) set(orderId ? {items:[data]} : data);
     }).catch(e => {
@@ -99,7 +104,34 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
         e.status === 404 ? "Заказ не найден." : "Не удалось загрузить заказ.");
     });
     return () => { live = false; };
-  }, [user, side, page, orderId, revision]);
+  }, [user, path, orderId, revision]);
+
+  useEffect(() => {
+    if (!result || busy || chatOrderId) return;
+    const deadlines = result.items.map(autoConfirmDeadline).filter(time => time !== null);
+    if (!deadlines.length) return;
+    let live = true;
+    // The scheduler may finish the order after the deadline. Only the API can confirm its status.
+    async function checkStatus() {
+      try {
+        const data = await orders(path);
+        if (!live) return;
+        const next = orderId ? {items:[data]} : data;
+        set(next);
+        if (selected?.action === "confirm" && !next.items.some(o => o.id === selected.order.id && canConfirm(o, user.id))) {
+          close();
+          note("Статус заказа №" + selected.order.id + " изменился.");
+        }
+      } catch (e) {
+        if (!live) return;
+        if (e.message === "expired" || e.status === 401) return openAccount("expired");
+        timer = setTimeout(checkStatus, 15000);
+      }
+    }
+    const delay = Math.min(...deadlines) - Date.now();
+    let timer = setTimeout(checkStatus, delay > 0 ? Math.min(delay, 2147483647) : 10000);
+    return () => { live = false; clearTimeout(timer); };
+  }, [result, path, orderId, user, busy, selected, chatOrderId]);
 
   function close() {
     select(null);
@@ -114,7 +146,7 @@ export default function Orders({ user, openAccount, notice, navigate, side = "bu
     try {
       const {order:updated} = await orders("/" + selected.order.id + "/" + selected.action, undefined, "POST");
       set(current => ({ ...current, items: current.items.map(o => o.id === updated.id ? updated : o) }));
-      note("Заказ №" + updated.id + (delivering ? " передан. Ожидаем подтверждения покупателя." : " завершён."));
+      note("Заказ №" + updated.id + (delivering ? " передан." : " завершён."));
       close();
     } catch (e) {
       if (e.message === "expired" || e.status === 401) return openAccount("expired");

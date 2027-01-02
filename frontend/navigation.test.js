@@ -52,7 +52,7 @@ test("chat links restore the selected order and ignore malformed ids", () => {
 });
 
 test("purchases, deliveries and confirmations appear as system messages", () => {
-  for (const type of ["ORDER_CREATED", "ORDER_DELIVERED", "ORDER_COMPLETED", "ORDER_DISPUTED", "DISPUTE_RESOLVED"]) {
+  for (const type of ["ORDER_CREATED", "ORDER_DELIVERED", "ORDER_COMPLETED", "ORDER_AUTO_CONFIRMED", "ORDER_DISPUTED", "DISPUTE_RESOLVED"]) {
     assert.equal(isOrderEvent({ type }), true);
   }
   assert.equal(isOrderEvent({ type:"TEXT", text:"Buyer купил у вас «Item»" }), false);

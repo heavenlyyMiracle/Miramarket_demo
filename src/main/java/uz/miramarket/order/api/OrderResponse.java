@@ -17,6 +17,7 @@ public record OrderResponse(
         int quantity,
         BigDecimal totalPrice,
         OrderStatus status,
+        Instant autoConfirmAt,
         String disputeReason,
         String resolution,
         Instant createdAt,

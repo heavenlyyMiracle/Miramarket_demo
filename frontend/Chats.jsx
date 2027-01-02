@@ -52,6 +52,7 @@ export default function Chats({ user, orderId, navigate, openAccount }) {
   const drafts = useRef(new Map());
   const chats = useMemo(() => groupChats(items, user?.id), [items, user?.id]);
   const active = orderId ? chats.find(chat => chat.orders.some(order => order.id === orderId)) : wide ? chats[0] : null;
+  const chatOpen = !!orderId || !!active;
   const results = chats.filter(chat => matchingOrder(chat, query));
 
   useEffect(() => {
@@ -103,9 +104,12 @@ export default function Chats({ user, orderId, navigate, openAccount }) {
   if (!user) return <div className="wrap empty"><MessagesSquare />Войдите, чтобы открыть чаты.
     <button onClick={() => openAccount("login")}>Войти</button></div>;
 
-  return <div className="wrap inbox" data-open={!!orderId}>
+  return <div className="wrap inbox" data-open={chatOpen}>
     <div className="chat-list">
       <div className="line">
+        {wide && chatOpen && <button aria-label="В каталог" title="В каталог" onClick={() => navigate(null)}>
+          <ArrowLeft />
+        </button>}
         <h1>Чаты</h1>
         <button aria-label="Обновить чаты" onClick={reload} disabled={status === "loading"}><RefreshCw size={18} /></button>
       </div>

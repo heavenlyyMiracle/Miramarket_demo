@@ -42,6 +42,7 @@ import uz.miramarket.user.domain.User;
 import uz.miramarket.wallet.domain.Wallet;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -190,6 +191,7 @@ class OrderFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.order.id").value(order.id()))
                 .andExpect(jsonPath("$.order.status").value(OrderStatus.DELIVERED.name()))
+                .andExpect(jsonPath("$.order.autoConfirmAt").isNotEmpty())
                 .andExpect(jsonPath("$.chatId").value(purchase.chatId()));
         var delivery = chats.getMessages(order.id(), created.id(), page, buyerAuth).getContent().getFirst();
         assertEquals(MessageType.ORDER_DELIVERED, delivery.type());
@@ -201,6 +203,7 @@ class OrderFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.order.id").value(order.id()))
                 .andExpect(jsonPath("$.order.status").value(OrderStatus.COMPLETED.name()))
+                .andExpect(jsonPath("$.order.autoConfirmAt").doesNotExist())
                 .andExpect(jsonPath("$.chatId").value(purchase.chatId()));
         em.flush();
         em.clear();
@@ -220,6 +223,40 @@ class OrderFlowTest {
                 .andExpect(jsonPath("$.items[2].type").value("ORDER_CREATED"));
         assertThrows(OrderForbiddenException.class, () -> orders.confirm(order.id(), other));
         assertThrows(OrderForbiddenException.class, () -> orders.deliver(order.id(), other));
+    }
+
+    @Test
+    void autoConfirmationUpdatesOrderAndChatOnce() {
+        var buyer = user();
+        var seller = user();
+        var buyerAuth = new TestingAuthenticationToken(buyer.getUsername(), null);
+        var sellerAuth = new TestingAuthenticationToken(seller.getUsername(), null);
+        var price = new BigDecimal("5000.00");
+        em.persist(Wallet.builder().owner(buyer).balance(price).build());
+        var listing = Listing.builder().seller(seller).quantity(1).title("Item").description("Test")
+                .commissionRate(BigDecimal.TEN).price(price).status(ListingStatus.ACTIVE).build();
+        em.persist(listing);
+        var id = orders.create(new CreateOrderRequest(listing.getId(), 1, price), buyerAuth, UUID.randomUUID()).order().id();
+        orders.deliver(id, sellerAuth);
+        em.flush();
+        em.clear();
+
+        var page = PageRequest.of(0, 10);
+        var deadline = orders.getById(id, buyerAuth).autoConfirmAt();
+        assertNotNull(deadline);
+        assertEquals(deadline, orders.getMine("seller", page, sellerAuth).getContent().getFirst().autoConfirmAt());
+        assertEquals(deadline, orders.getChatOrders(id, buyerAuth).getFirst().autoConfirmAt());
+
+        orders.getById(id).setAutoConfirmAt(Instant.now().minusSeconds(1));
+        orders.autoConfirm(id);
+        orders.autoConfirm(id);
+        em.flush();
+        em.clear();
+
+        assertEquals(OrderStatus.COMPLETED, orders.getById(id, buyerAuth).status());
+        assertNull(orders.getChatOrders(id, sellerAuth).getFirst().autoConfirmAt());
+        assertEquals(1, chats.getMessages(id, 0L, page, buyerAuth).stream()
+                .filter(message -> message.type() == MessageType.ORDER_AUTO_CONFIRMED).count());
     }
 
     @Test
@@ -414,6 +451,7 @@ class OrderFlowTest {
         var scheduled = funds.findByOrder_Id(id).orElseThrow().getReleaseAt();
         var opened = orders.dispute(id, new DisputeRequest("  Test reason  "), sellerOpens ? sellerAuth : buyerAuth);
         assertEquals(OrderStatus.DISPUTED, opened.status());
+        assertNull(opened.autoConfirmAt());
         assertNull(opened.resolution());
         assertEquals("Test reason", opened.disputeReason());
         var event = chats.getMessages(id, null, PageRequest.of(0, 1, org.springframework.data.domain.Sort.by("id").descending()),

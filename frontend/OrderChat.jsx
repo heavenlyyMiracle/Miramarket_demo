@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CircleCheck, MessageCircle, PackageCheck, Send, ShieldCheck, ShoppingBag } from "lucide-react";
 import { orders } from "./api";
 import { isOrderEvent } from "./chatList";
+import AutoConfirm from "./AutoConfirm";
 import DisputeDialog from "./DisputeDialog";
 import { canConfirm, canDispute, orderLabels } from "./orderActions.js";
 import OrderLink from "./OrderLink";
@@ -27,7 +28,7 @@ function ChatMessage({ message, userId, navigate }) {
     {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</time>;
   if (isOrderEvent(message)) {
     const Icon = { ORDER_CREATED: ShoppingBag, ORDER_DELIVERED: PackageCheck, ORDER_COMPLETED: CircleCheck,
-      ORDER_DISPUTED: ShieldCheck, DISPUTE_RESOLVED: ShieldCheck }[message.type];
+      ORDER_AUTO_CONFIRMED: CircleCheck, ORDER_DISPUTED: ShieldCheck, DISPUTE_RESOLVED: ShieldCheck }[message.type];
     return <div className="chat-event">
       <Icon size={17} aria-hidden="true" />
       <span>{message.text}</span>
@@ -95,7 +96,7 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
   function orderUpdated(updated) {
     follow.current = true;
     select(updated.id);
-    setActiveOrders(list => list.map(item => item.id === updated.id ? {...item, status:updated.status} : item));
+    setActiveOrders(list => list.map(item => item.id === updated.id ? updated : item));
     confirm(null);
     dispute(null);
     setActionError("");
@@ -148,7 +149,7 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
 
   useLayoutEffect(() => {
     if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages, history, active, confirmId]);
+  }, [messages, history, active, confirmId, draft]);
 
   async function older() {
     setLoadingOlder(true);
@@ -212,12 +213,13 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
             №{item.id} · {item.title}{item.quantity > 1 && " × " + item.quantity} · {orderLabels[item.status]}
           </option>)}
         </select> : <strong>Заказ №{active.id} · {active.title}{active.quantity > 1 && " × " + active.quantity} · {orderLabels[active.status]}</strong>}
+        <AutoConfirm order={active} />
         {active.status === "DISPUTED" ? <small role="status">Спор открыт. Администратор видит сообщения по этому заказу.</small>
           : confirmId === active.id && canConfirm(active, user.id) ? <>
             <small>Проверьте товар. После подтверждения заказ завершится.</small>
-            <div><button className="primary" disabled={acting} onClick={confirmReceipt}>Подтвердить получение</button>
+            <div className="chat-buttons"><button className="primary" disabled={acting} onClick={confirmReceipt}>Подтвердить получение</button>
               <button className="secondary" disabled={acting} onClick={() => confirm(null)}>Отмена</button></div>
-          </> : <div>
+          </> : <div className="chat-buttons">
             {canConfirm(active, user.id) && <button className="primary" disabled={acting}
               onClick={() => confirm(active.id)}>Я получил товар</button>}
             {canDispute(active, user.id) && <button className="secondary" disabled={acting || sending}
@@ -227,7 +229,8 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
       {actionError && <p role="alert">{actionError}</p>}
       {sendError && <p role="alert">{sendError}</p>}
       {history && <form onSubmit={send}>
-        <textarea ref={input} rows={2} maxLength={4000} placeholder="Написать сообщение…" aria-label="Сообщение"
+        <textarea ref={input} rows={1} maxLength={4000} placeholder="Написать сообщение…" aria-label="Сообщение"
+          title="Shift + Enter для новой строки"
           value={draft} readOnly={sending} onChange={e => {
             setDraft(e.target.value);
             drafts?.set(partnerId, e.target.value);
@@ -242,7 +245,9 @@ export default function OrderChat({ navigate, orderId, order, user, close, expir
           <Send size={21} />
         </button>
       </form>}
-      {history && <div className="line order-meta"><span>Shift + Enter для новой строки</span>{draft.length} / 4000</div>}
+      {history && <div className="line order-meta" data-near-limit={draft.length >= 3500}>
+        <span>Shift + Enter для новой строки</span>{draft.length} / 4000
+      </div>}
     </div>;
   return <>
     {close ? <Modal title={partner ? "Чат с " + partner : "Чат"} close={close} busy={sending || acting}>

@@ -7,10 +7,12 @@ import uz.miramarket.payment.api.DepositRequest;
 import uz.miramarket.payment.api.PaymentRequest;
 import uz.miramarket.payment.api.PaymentResponse;
 import uz.miramarket.payment.domain.Payment;
+import uz.miramarket.payment.domain.PaymentProviderType;
 import uz.miramarket.payment.domain.PaymentStatus;
 import uz.miramarket.payment.enums.Currency;
 import uz.miramarket.payment.exception.IdempotencyConflictException;
 import uz.miramarket.payment.exception.PaymentConflictException;
+import uz.miramarket.payment.exception.PaymentNotFoundException;
 import uz.miramarket.payment.interfaces.PaymentProvider;
 import uz.miramarket.payment.provider.PaymentProviderRegistry;
 import uz.miramarket.payment.repository.PaymentRepository;
@@ -27,6 +29,10 @@ public class PaymentService {
     private final PaymentProviderRegistry registry;
     private final PaymentTransactionService transactionService;
     private final PaymentRepository paymentRepository;
+
+    public Payment getById(UUID id) {
+        return paymentRepository.findById(id).orElseThrow( () -> new PaymentNotFoundException("Payment with id " + id + " not found.") );
+    }
 
 
     public PaymentResponse deposit(
@@ -83,6 +89,35 @@ public class PaymentService {
 
         return response;
     }
+
+
+    public void recoverPayment(UUID paymentId) {
+
+        Payment payment = getById(paymentId);
+
+        if (payment.getStatus() != PaymentStatus.PENDING) return;
+        if (payment.getPaymentUrl() != null || payment.getExternalPaymentId() != null) return;
+
+        PaymentRequest request = new PaymentRequest(
+                payment.getId(),
+                payment.getAmount(),
+                payment.getCurrency()
+        );
+        PaymentProvider provider = registry.getProvider(payment.getProvider());
+
+        boolean canRetry = transactionService.tryStartRecovery(paymentId);
+
+        if (!canRetry) {
+            return;
+        }
+
+        PaymentResponse paymentResponse = provider.createPayment(request);
+
+        transactionService.saveProviderResponse(paymentId, paymentResponse);
+
+
+    }
+
 
 
     private PaymentResponse handleExistingPayment(

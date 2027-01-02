@@ -12,6 +12,8 @@ import uz.miramarket.payment.repository.PaymentRepository;
 import uz.miramarket.wallet.domain.Wallet;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Service
@@ -59,7 +61,16 @@ public class PaymentTransactionService {
 
 
 
+    @Transactional
+    public boolean tryStartRecovery(UUID paymentId) {
 
+        Instant now = Instant.now();
+        Instant retryBefore = now.minus(5, ChronoUnit.MINUTES);
+        Instant createdAfter = now.minus(1, ChronoUnit.HOURS);
+        int updatedRows = paymentRepository.registerRecoveryAttempt(paymentId, PaymentStatus.PENDING, now, retryBefore, createdAfter, 5);
+
+        return updatedRows == 1;
+    }
 
 
 

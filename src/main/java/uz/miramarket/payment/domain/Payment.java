@@ -69,5 +69,11 @@ public class Payment {
     @Column(name = "idempotency_key", nullable = false)
     private UUID idempotencyKey;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer retryCount = 0;
+
+    private Instant lastRetryAt;
+
 
 }

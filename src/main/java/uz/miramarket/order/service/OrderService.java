@@ -60,7 +60,7 @@ public class OrderService {
     private final FrozenMoneyService frozenMoneyService;
 
     @Value("${marketplace.auto-confirm-delay}")
-    private Long autoConfirmDuration;
+    private Duration autoConfirmDuration;
 
     @Retryable(
             includes = {ChatCreationConflictException.class, OrderCreationConflictException.class},
@@ -227,9 +227,7 @@ public class OrderService {
 
         order.setStatus(OrderStatus.DELIVERED);
 
-        Duration duration = Duration.ofHours(autoConfirmDuration);
-
-        order.setAutoConfirmAt(Instant.now().plus(duration));
+        order.setAutoConfirmAt(Instant.now().plus(autoConfirmDuration));
 
         Chat chat = chatService.recordDelivery(order);
         return toResponse(order, chat);
@@ -248,6 +246,7 @@ public class OrderService {
         }
 
         order.setStatus(OrderStatus.COMPLETED);
+        order.setAutoConfirmAt(null);
 
         frozenMoneyService.scheduleRelease(order);
 
@@ -271,6 +270,7 @@ public class OrderService {
         }
         frozenMoneyService.lockForDispute(order);
         order.setStatus(OrderStatus.DISPUTED);
+        order.setAutoConfirmAt(null);
         order.setDisputeReason(request.reason().strip());
         order.setResolution(null);
         chatService.recordDispute(order, opener);
@@ -381,6 +381,7 @@ public class OrderService {
                 order.getQuantity(),
                 order.getTotalPrice(),
                 order.getStatus(),
+                order.getAutoConfirmAt(),
                 order.getDisputeReason(),
                 order.getResolution(),
                 order.getCreatedAt(),
